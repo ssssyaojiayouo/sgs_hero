@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>三国杀 · 将魂合成数据可视化</title>
+<style>
+:root{
+  --bg:#0d1015; --panel:#151a22; --panel2:#1b212b; --line:#2a3442;
+  --gold:#d9b36c; --gold2:#f0d69b; --red:#c25046; --teal:#54b6a8;
+  --blue:#6697e8; --purple:#a084d8; --txt:#eae7e0; --sub:#96a1b2; --dim:#69748a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--txt);
+  font-family:"PingFang SC","Microsoft YaHei","WenQuanYi Micro Hei",system-ui,sans-serif;
+  background-image:radial-gradient(1200px 600px at 15% -10%,rgba(217,179,108,.10),transparent 60%),
+                   radial-gradient(900px 500px at 90% 5%,rgba(84,182,168,.06),transparent 60%);
+  line-height:1.6;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.serif{font-family:"Noto Serif SC","Songti SC","STSong",serif}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1400px;margin:0 auto;padding:0 28px}
+/* ---------- Hero ---------- */
+.hero{padding:64px 0 38px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+.hero:before{content:"将 魂";position:absolute;right:-10px;top:-40px;font-family:"Songti SC",serif;
+  font-size:220px;color:rgba(217,179,108,.035);letter-spacing:.1em;pointer-events:none;white-space:nowrap}
+.eyebrow{color:var(--gold);letter-spacing:.35em;font-size:12px;margin-bottom:14px}
+.hero h1{font-size:clamp(32px,4.4vw,58px);margin:0 0 12px;letter-spacing:.06em;font-weight:700}
+.hero h1 em{font-style:normal;color:var(--gold)}
+.hero p{color:var(--sub);max-width:760px;margin:0 0 22px;font-size:15px}
+.tags{display:flex;gap:10px;flex-wrap:wrap}
+.tag{border:1px solid var(--line);background:rgba(255,255,255,.02);color:var(--sub);
+  padding:5px 13px;border-radius:20px;font-size:12px}
+.tag b{color:var(--gold2);font-weight:600}
+/* ---------- nav ---------- */
+nav{position:sticky;top:0;z-index:30;background:rgba(13,16,21,.92);backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;align-items:center;height:56px;overflow-x:auto}
+nav a{padding:7px 15px;border-radius:6px;font-size:13px;color:var(--sub);white-space:nowrap;transition:.2s}
+nav a:hover,nav a.on{color:var(--gold);background:rgba(217,179,108,.10)}
+nav .spacer{flex:1}
+nav .mini{font-size:12px;color:var(--dim);white-space:nowrap}
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin:32px 0 10px}
+.kpi{background:linear-gradient(160deg,var(--panel2),var(--panel));border:1px solid var(--line);
+  border-radius:12px;padding:18px 18px 16px;position:relative;overflow:hidden;transition:.25s}
+.kpi:hover{transform:translateY(-3px);border-color:rgba(217,179,108,.45)}
+.kpi:after{content:"";position:absolute;left:0;top:0;height:2px;width:100%;
+  background:linear-gradient(90deg,var(--c,var(--gold)),transparent)}
+.kpi .lab{font-size:12px;color:var(--sub);letter-spacing:.05em}
+.kpi .val{font-size:30px;font-weight:700;font-family:"DIN Alternate","Arial Narrow",sans-serif;
+  color:var(--c,var(--gold2));line-height:1.25;margin-top:4px}
+.kpi .sub{font-size:11px;color:var(--dim);margin-top:4px}
+/* ---------- section ---------- */
+section{padding:44px 0 10px;scroll-margin-top:70px}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:6px;flex-wrap:wrap}
+.sec-head h2{font-size:25px;margin:0;letter-spacing:.05em}
+.sec-head h2:before{content:"";display:inline-block;width:5px;height:20px;background:var(--gold);
+  margin-right:12px;vertical-align:-2px;border-radius:2px}
+.sec-head .idx{color:var(--gold);font-size:12px;letter-spacing:.2em}
+.sec-desc{color:var(--sub);font-size:13px;margin:0 0 22px;max-width:1000px}
+.grid{display:grid;gap:16px;margin-bottom:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g12{grid-template-columns:1.62fr 1fr}
+.g21{grid-template-columns:1fr 1.62fr}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 20px 14px;min-width:0}
+.card h3{font-size:15px;margin:0 0 3px;letter-spacing:.03em;font-weight:600}
+.card .hint{font-size:11.5px;color:var(--dim);margin:0 0 12px}
+.card .note{font-size:11.5px;color:var(--dim);border-top:1px dashed var(--line);padding-top:10px;margin-top:6px}
+.chart{width:100%;overflow:hidden}
+.chart svg{display:block;overflow:visible}
+/* controls */
+.ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel2)}
+.seg button{border:0;background:transparent;color:var(--sub);padding:6px 14px;font-size:12px;cursor:pointer;transition:.18s}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:rgba(217,179,108,.16);color:var(--gold2)}
+.seg button:hover{color:var(--gold2)}
+input[type=text],select{background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+  padding:8px 12px;border-radius:8px;font-size:13px;outline:none;font-family:inherit}
+input[type=text]:focus,select:focus{border-color:var(--gold)}
+input[type=text]{min-width:220px}
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--sub);padding:7px 14px;
+  border-radius:8px;font-size:12px;cursor:pointer;transition:.18s}
+.btn:hover{color:var(--gold);border-color:rgba(217,179,108,.5)}
+/* legend */
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+/* table */
+.tbl-wrap{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;white-space:nowrap}
+thead th{position:sticky;top:0;background:#1d2430;color:var(--gold2);text-align:left;
+  padding:11px 12px;font-weight:600;z-index:2;border-bottom:1px solid var(--line);cursor:pointer;user-select:none}
+thead th:hover{color:#fff}
+tbody td{padding:9px 12px;border-bottom:1px solid rgba(42,52,66,.6);color:var(--txt)}
+tbody tr{cursor:pointer;transition:.15s}
+tbody tr:hover{background:rgba(217,179,108,.07)}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px}
+.b-史诗{background:rgba(194,80,70,.16);color:#e89085;border:1px solid rgba(194,80,70,.3)}
+.b-精品{background:rgba(84,182,168,.14);color:#7fd3c6;border:1px solid rgba(84,182,168,.28)}
+.mono{font-family:"DIN Alternate",Consolas,monospace;letter-spacing:.02em}
+.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;margin-top:12px;font-size:12px;color:var(--sub)}
+/* detail */
+.detail{display:none;margin-top:16px;background:linear-gradient(150deg,#1b2230,#151a22);
+  border:1px solid rgba(217,179,108,.35);border-radius:12px;padding:22px}
+.detail.show{display:block;animation:fade .25s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.detail h3{margin:0 0 4px;font-size:21px;color:var(--gold2)}
+.dgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.dgrid div{background:rgba(255,255,255,.025);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.dgrid .k{font-size:11px;color:var(--dim)}
+.dgrid .v{font-size:15px;color:var(--txt);margin-top:2px}
+.timeline{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.timeline span{background:rgba(217,179,108,.09);border:1px solid rgba(217,179,108,.25);
+  color:var(--gold2);padding:4px 10px;border-radius:6px;font-size:11.5px;font-family:Consolas,monospace}
+.timeline span.special{background:rgba(160,132,216,.12);border-color:rgba(160,132,216,.35);color:#c4b0ef}
+.close{float:right;cursor:pointer;color:var(--dim);font-size:20px;line-height:1}
+.close:hover{color:var(--gold)}
+/* misc lists */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:7px 11px;font-size:12px}
+.chip b{color:var(--gold2);font-weight:600}
+.chip small{color:var(--dim);margin-left:6px;font-size:11px}
+footer{border-top:1px solid var(--line);margin-top:50px;padding:26px 0 46px;color:var(--dim);font-size:12px}
+footer b{color:var(--sub)}
+footer ul{padding-left:18px;margin:8px 0}
+#tip{position:fixed;z-index:99;pointer-events:none;opacity:0;transition:opacity .12s;
+  background:rgba(12,16,22,.96);border:1px solid rgba(217,179,108,.45);border-radius:8px;
+  padding:9px 12px;font-size:12px;color:var(--txt);box-shadow:0 8px 30px rgba(0,0,0,.55);max-width:300px;line-height:1.7}
+#tip b{color:var(--gold2)}
+/* ---------- 数据录入 / 管理 ---------- */
+.navbtn{background:linear-gradient(135deg,rgba(217,179,108,.22),rgba(217,179,108,.08));
+  border:1px solid rgba(217,179,108,.55);color:var(--gold2);padding:7px 15px;border-radius:8px;
+  font-size:12.5px;cursor:pointer;white-space:nowrap;transition:.2s;font-family:inherit}
+.navbtn:hover{background:rgba(217,179,108,.3);box-shadow:0 0 0 3px rgba(217,179,108,.08)}
+.status{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(120deg,#1c2330,#151a22);
+  border:1px solid var(--line);border-radius:10px;padding:13px 18px;font-size:12.5px;color:var(--sub);margin-bottom:18px}
+.status .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 4px rgba(84,182,168,.12)}
+.status.dirty .dot{background:var(--gold);box-shadow:0 0 0 4px rgba(217,179,108,.14)}
+.status b{color:var(--gold2)}
+.opgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.op{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px;transition:.2s;cursor:pointer;text-align:left}
+.op:hover{border-color:rgba(217,179,108,.5);transform:translateY(-2px)}
+.op .t{font-size:13.5px;color:var(--gold2);font-weight:600;margin-bottom:4px}
+.op .d{font-size:11.5px;color:var(--dim);line-height:1.6}
+.log{max-height:210px;overflow:auto;font-size:12px}
+.log .row{display:flex;gap:10px;padding:6px 0;border-bottom:1px dashed rgba(42,52,66,.7);color:var(--sub)}
+.log .row time{color:var(--dim);font-family:Consolas,monospace;white-space:nowrap;font-size:11px}
+.log .row .act{color:var(--gold2)}
+.log .empty{color:var(--dim);padding:12px 0}
+/* modal */
+.mask{position:fixed;inset:0;background:rgba(6,9,13,.78);backdrop-filter:blur(5px);z-index:80;
+  display:none;align-items:flex-start;justify-content:center;padding:40px 18px;overflow:auto}
+.mask.show{display:flex}
+.modal{background:linear-gradient(160deg,#1b2230,#141920);border:1px solid rgba(217,179,108,.4);
+  border-radius:14px;width:min(760px,100%);box-shadow:0 24px 80px rgba(0,0,0,.7);animation:fade .22s ease}
+.modal header{display:flex;align-items:center;justify-content:space-between;padding:18px 24px;
+  border-bottom:1px solid var(--line)}
+.modal header h3{margin:0;font-size:18px;color:var(--gold2)}
+.modal .body{padding:20px 24px}
+.modal .foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid var(--line)}
+.fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.fgrid .full{grid-column:1/-1}
+label.f{display:block;font-size:11.5px;color:var(--sub);margin-bottom:5px;letter-spacing:.03em}
+input.fi,textarea.fi,select.fi{width:100%;background:#111720;border:1px solid var(--line);color:var(--txt);
+  padding:9px 11px;border-radius:8px;font-size:13px;outline:none;font-family:inherit}
+input.fi:focus,textarea.fi:focus,select.fi:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(217,179,108,.08)}
+textarea.fi{resize:vertical;min-height:64px;line-height:1.6}
+.fhelp{font-size:11px;color:var(--dim);margin-top:5px;line-height:1.55}
+.btn.primary{background:linear-gradient(135deg,rgba(217,179,108,.28),rgba(217,179,108,.12));
+  border-color:rgba(217,179,108,.6);color:var(--gold2)}
+.btn.danger:hover{color:#e89085;border-color:rgba(194,80,70,.6)}
+.err{color:#e89085;font-size:12px;min-height:18px;margin-top:10px}
+.rowacts{display:flex;gap:6px}
+.mini-btn{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--sub);
+  border-radius:5px;padding:2px 8px;font-size:11px;cursor:pointer;font-family:inherit}
+.mini-btn:hover{color:var(--gold);border-color:rgba(217,179,108,.5)}
+.mini-btn.del:hover{color:#e89085;border-color:rgba(194,80,70,.5)}
+#toast{position:fixed;right:24px;bottom:24px;z-index:100;background:#1c2431;
+  border:1px solid rgba(217,179,108,.5);border-left:3px solid var(--gold);border-radius:9px;
+  padding:12px 18px;font-size:13px;color:var(--txt);box-shadow:0 12px 40px rgba(0,0,0,.6);
+  opacity:0;transform:translateY(12px);transition:.25s;pointer-events:none;max-width:340px}
+#toast.show{opacity:1;transform:none}
+#toast.bad{border-left-color:var(--red)}
+.paste{width:100%;min-height:110px;background:#111720;border:1px solid var(--line);color:var(--txt);
+  border-radius:8px;padding:11px;font-size:12.5px;font-family:Consolas,"Microsoft YaHei",monospace;
+  line-height:1.7;resize:vertical;outline:none}
+.paste:focus{border-color:var(--gold)}
+@media(max-width:1100px){.kpis{grid-template-columns:repeat(3,1fr)}.g2,.g3,.g12,.g21{grid-template-columns:1fr}.dgrid{grid-template-columns:repeat(2,1fr)}.opgrid{grid-template-columns:repeat(2,1fr)}.fgrid{grid-template-columns:1fr}}
+@media(max-width:640px){.wrap{padding:0 16px}.kpis{grid-template-columns:repeat(2,1fr)}.hero{padding:40px 0 28px}}
+</style>
+</head>
+<body>
+<div id="tip"></div>
+
+<header class="hero"><div class="wrap">
+  <div class="eyebrow">SANGUO SHA · 将魂档案</div>
+  <h1>三国杀 <em>将魂合成</em> 数据可视化</h1>
+  <p>基于「三国杀将魂合成武将」工作簿，梳理 55 个将魂档位、308 位可合成武将，以及 2017—2026 年间历次半价合成开放的节奏与规律。</p>
+  <div class="tags">
+    <span class="tag">统计区间 <b>2017/11/9 – 2026/7/4</b></span>
+    <span class="tag">工作表 <b>8 张</b></span>
+    <span class="tag">价格档位 <b>55 档</b></span>
+    <span class="tag">半价事件 <b>827 条日期记录</b></span>
+    <span class="tag">数据来源 <b>原 Excel 全量解析</b></span>
+  </div>
+</div></header>
+
+<nav><div class="wrap">
+  <a href="#overview" class="on">总览</a>
+  <a href="#price">价格体系</a>
+  <a href="#rhythm">半价节奏</a>
+  <a href="#insight">武将洞察</a>
+  <a href="#archive">武将档案</a>
+  <a href="#manage">数据管理</a>
+  <span class="spacer"></span>
+  <button class="navbtn" id="navAdd">＋ 录入数据</button>
+  <span class="mini">品质筛选</span>
+  <div class="seg" id="globalSeg">
+    <button data-t="全部" class="on">全部</button><button data-t="史诗">史诗</button><button data-t="精品">精品</button>
+  </div>
+</div></nav>
+
+<div class="wrap">
+  <section id="overview">
+    <div class="sec-head"><span class="idx">01 / OVERVIEW</span><h2>数据总览</h2></div>
+    <p class="sec-desc">工作簿包含「价格档位总表」「史诗」「精品」「暂未开放将魂合成」「官阶奖励」及两份历史统计快照。以下指标均以最新明细表为准。</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid g12">
+      <div class="card">
+        <h3>半价开放事件 · 年度走势</h3>
+        <p class="hint">按「开放半价合成时间」中的具体日期逐年聚合，区分史诗 / 精品</p>
+        <div class="chart" id="c-year"></div>
+        <div class="legend" id="l-year"></div>
+      </div>
+      <div class="card">
+        <h3>品质构成</h3>
+        <p class="hint">可合成武将按品质与半价覆盖情况拆分</p>
+        <div class="chart" id="c-donut"></div>
+        <div class="legend" id="l-donut"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="price">
+    <div class="sec-head"><span class="idx">02 / PRICE SYSTEM</span><h2>将魂价格体系</h2></div>
+    <p class="sec-desc">55 个原价档位从 1 将魂到 18888 将魂，半价通常精确对折（少数奇数档按向上取整，如 777 将魂 → 389 将魂、15555 → 7778）。</p>
+    <div class="ctrl">
+      <div class="seg" id="priceSeg">
+        <button data-t="全部" class="on">全部</button><button data-t="史诗">史诗</button><button data-t="精品">精品</button>
+      </div>
+      <span class="mini" style="color:var(--dim);font-size:12px">切换后同步更新本区图表</span>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>价格档位分段 · 武将数量</h3>
+        <p class="hint">横轴为原价将魂区间，纵轴为该区间内的武将数</p>
+        <div class="chart" id="c-bucket"></div>
+      </div>
+      <div class="card">
+        <h3>半价合成总成本 · 分段贡献</h3>
+        <p class="hint">各价格段所有武将「半价所需将魂」之和，反映资源投入重心</p>
+        <div class="chart" id="c-cost"></div>
+      </div>
+    </div>
+    <div class="grid g12">
+      <div class="card">
+        <h3>各档位原价与半价对照</h3>
+        <p class="hint">按原价升序，展示 55 档的价格阶梯与对应武将数（悬停查看）</p>
+        <div class="chart" id="c-tier"></div>
+      </div>
+      <div class="card">
+        <h3>价格段 × 半价覆盖率</h3>
+        <p class="hint">已至少开放过 1 次半价合成的武将占比</p>
+        <div class="chart" id="c-cover"></div>
+        <div class="legend"><span><i style="background:var(--teal)"></i>有半价记录</span><span><i style="background:#3a4454"></i>从未半价</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="rhythm">
+    <div class="sec-head"><span class="idx">03 / RHYTHM</span><h2>半价开放节奏</h2></div>
+    <p class="sec-desc">827 条半价日期记录横跨 10 个年份。年度趋势、月度热力与季节偏好共同刻画半价活动的投放规律。</p>
+    <div class="grid g12">
+      <div class="card">
+        <h3>年度 × 月份 · 半价事件热力图</h3>
+        <p class="hint">每格代表某年某月开放的半价合成事件数（按武将 × 日期计一次）</p>
+        <div class="chart" id="c-heat"></div>
+        <div class="legend" id="l-heat"></div>
+      </div>
+      <div class="card">
+        <h3>自然月偏好</h3>
+        <p class="hint">跨年汇总，观察哪些月份最容易等到半价</p>
+        <div class="chart" id="c-month"></div>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>年度开放武将数（去重）</h3>
+        <p class="hint">每年至少被开放过一次半价合成的武将数量，与事件数互为补充</p>
+        <div class="chart" id="c-yearheroes"></div>
+      </div>
+      <div class="card">
+        <h3>史诗 · 上线到开放合成的等待天数</h3>
+        <p class="hint">仅统计「间隔时间(天)」有记录的史诗武将，按天数分桶</p>
+        <div class="chart" id="c-gap"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="insight">
+    <div class="sec-head"><span class="idx">04 / INSIGHT</span><h2>武将洞察</h2></div>
+    <p class="sec-desc">从半价频次、价格与获取方式三个维度，找出最值得蹲守的武将与高价值档位。</p>
+    <div class="grid g12">
+      <div class="card">
+        <h3>半价开放次数 TOP 20</h3>
+        <p class="hint">按表内「开放半价合成次数」排序，点击柱条可查看武将档案</p>
+        <div class="chart" id="c-top"></div>
+      </div>
+      <div class="card">
+        <h3>获取方式分类</h3>
+        <p class="hint">对「获取方式+价格」文本做关键词归类（优先级匹配，单一归类）</p>
+        <div class="chart" id="c-source"></div>
+        <div class="legend" id="l-source"></div>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>价格 × 半价次数 散点</h3>
+        <p class="hint">横轴为原价（对数刻度），纵轴为半价开放次数；点越大表示半价节省将魂越多</p>
+        <div class="chart" id="c-scatter"></div>
+        <div class="legend"><span><i style="background:var(--red)"></i>史诗</span><span><i style="background:var(--teal)"></i>精品</span></div>
+      </div>
+      <div class="card">
+        <h3>半价节省将魂 TOP 15</h3>
+        <p class="hint">单次半价可节省「原价 − 半价」将魂，高价武将的半价价值显著更高</p>
+        <div class="chart" id="c-save"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="archive">
+    <div class="sec-head"><span class="idx">05 / ARCHIVE</span><h2>武将档案</h2></div>
+    <p class="sec-desc">全量 308 位可合成武将，支持关键词、品质、价格段筛选与排序；点击任意行展开半价时间轴。</p>
+    <div class="ctrl">
+      <input type="text" id="q" placeholder="搜索武将名 / 获取方式关键词…">
+      <select id="fType"><option value="全部">全部品质</option><option value="史诗">史诗</option><option value="精品">精品</option></select>
+      <select id="fPrice"></select>
+      <select id="fSort">
+        <option value="full-desc">原价 ↓</option><option value="full-asc">原价 ↑</option>
+        <option value="cnt-desc">半价次数 ↓</option><option value="online-desc">上线时间 ↓</option>
+        <option value="name">名称排序</option>
+      </select>
+      <button class="btn" id="reset">重置</button>
+      <button class="btn primary" id="tblAdd">＋ 新增武将</button>
+      <span id="cntInfo" style="color:var(--dim);font-size:12px"></span>
+    </div>
+    <div class="tbl-wrap"><table id="tbl">
+      <thead><tr><th data-k="name">武将</th><th data-k="type">品质</th><th data-k="full">原价</th><th data-k="half">半价</th>
+        <th data-k="source">获取方式</th><th data-k="online">上线时间</th><th data-k="open">开放合成</th>
+        <th data-k="cnt">半价次数</th><th data-k="last">最近半价</th><th data-k="ops">操作</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <div class="pager"><button class="btn" id="prev">上一页</button><span id="pageInfo"></span><button class="btn" id="next">下一页</button></div>
+    <div class="detail" id="detail"></div>
+    <div class="grid g2" style="margin-top:22px">
+      <div class="card"><h3>暂未开放将魂合成 · 史诗（5）</h3><p class="hint">仅有上线信息与获取方式，未进入将魂合成池</p><div class="chips" id="pe"></div></div>
+      <div class="card"><h3>暂未开放将魂合成 · 精品（15）</h3><p class="hint">含 1 条「严畯 / 500将魂」后续开放记录</p><div class="chips" id="pp"></div></div>
+    </div>
+    <div class="card" style="margin-bottom:30px"><h3>官阶奖励武将（5555 将魂档）</h3><p class="hint">官阶系统专属获取，不计入常规将魂合成统计</p><div class="chips" id="pr"></div></div>
+  </section>
+
+  <section id="manage">
+    <div class="sec-head"><span class="idx">06 / DATA ENTRY</span><h2>数据录入与管理</h2></div>
+    <p class="sec-desc">所有修改保存在浏览器本地（localStorage），刷新页面不会丢失；录入后全部 14 张图表、KPI 与档案表会立即重算。换电脑或换浏览器请用「导出 JSON」备份，再用「导入 JSON」恢复。</p>
+    <div class="status" id="dataStatus"></div>
+    <div class="opgrid">
+      <button class="op" id="opAdd"><div class="t">＋ 新增武将</div><div class="d">录入一位新进入将魂合成池的武将，含价格、获取方式与半价记录</div></button>
+      <button class="op" id="opExport"><div class="t">↓ 导出 JSON</div><div class="d">完整备份当前数据（含暂未开放清单、官阶奖励与变更日志）</div></button>
+      <button class="op" id="opImport"><div class="t">↑ 导入 JSON</div><div class="d">从备份文件恢复，可选择「覆盖」或「按武将名合并」</div></button>
+      <button class="op" id="opCsv"><div class="t">↓ 导出 CSV</div><div class="d">导出武将档案为 Excel 可直接打开的表格（UTF-8 BOM）</div></button>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>批量粘贴录入</h3>
+        <p class="hint">每行一位武将，字段用逗号或 Tab 分隔；同名武将只更新价格与获取方式，保留已有半价记录</p>
+        <textarea class="paste" id="pasteBox" placeholder="名称, 原价, 半价, 品质, 获取方式, 上线时间&#10;示例武将, 4000, 2000, 史诗, 中秋盒子，15宝珠, 2026-08-01"></textarea>
+        <div class="ctrl" style="margin-top:12px">
+          <select class="fi" id="pasteType" style="width:auto"><option value="auto">按行内第 4 列判断品质</option><option value="史诗">强制史诗</option><option value="精品">强制精品</option></select>
+          <button class="btn primary" id="pasteRun">批量导入</button>
+          <button class="btn" id="pasteClear">清空</button>
+          <span id="pasteInfo" style="color:var(--dim);font-size:12px"></span>
+        </div>
+        <div class="err" id="pasteErr"></div>
+      </div>
+      <div class="card">
+        <h3>变更日志</h3>
+        <p class="hint">最近 50 条本地修改记录，保存在浏览器内</p>
+        <div class="log" id="changeLog"></div>
+        <div class="ctrl" style="margin-top:12px"><button class="btn danger" id="opReset">↺ 恢复为 Excel 原始数据</button></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:30px">
+      <h3>录入字段说明</h3>
+      <p class="hint">与原 Excel 明细表字段一一对应，未填写的字段留空即可</p>
+      <div class="chips">
+        <div class="chip"><b>武将名 / 品质</b><small>唯一标识，同名 + 同品质不可重复</small></div>
+        <div class="chip"><b>原价 / 半价</b><small>整数将魂；半价默认不填则按原价折半推算</small></div>
+        <div class="chip"><b>获取方式</b><small>如「七夕盒子，20宝珠」，影响获取方式分类图</small></div>
+        <div class="chip"><b>上线 / 开放合成时间</b><small>YYYY-MM-DD，参与等待天数与档案展示</small></div>
+        <div class="chip"><b>半价次数</b><small>表内计数字段，可与日期数不同（含常驻/三折）</small></div>
+        <div class="chip"><b>半价开放日期</b><small>每行或逗号分隔多个 YYYY-MM-DD，驱动所有趋势与热力图</small></div>
+        <div class="chip"><b>文字优惠记录</b><small>如「常驻半价」「2026/3/7(3折,4999将魂)」，仅作档案备注</small></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="mask" id="mask"><div class="modal">
+  <header><h3 id="modalTitle">新增武将</h3><span class="close" id="modalClose">×</span></header>
+  <div class="body"><div class="fgrid" id="formGrid">
+    <div><label class="f">武将名 *</label><input class="fi" id="fName" placeholder="如：界左慈"></div>
+    <div><label class="f">品质 *</label><select class="fi" id="fQuality"><option>史诗</option><option>精品</option></select></div>
+    <div><label class="f">原价（将魂）*</label><input class="fi" id="fFull" type="number" min="0" step="1" placeholder="如：4000"></div>
+    <div><label class="f">半价（将魂）</label><input class="fi" id="fHalf" type="number" min="0" step="1" placeholder="留空按原价折半推算"></div>
+    <div class="full"><label class="f">获取方式 + 价格</label><input class="fi" id="fSource" placeholder="如：中秋盒子，15宝珠"></div>
+    <div><label class="f">上线时间</label><input class="fi" id="fOnline" type="date"></div>
+    <div><label class="f">开放合成时间</label><input class="fi" id="fOpen" type="date"></div>
+    <div><label class="f">开放半价合成次数</label><input class="fi" id="fCnt" type="number" min="0" step="1" placeholder="0"></div>
+    <div><label class="f">上线→合成间隔（天，仅史诗）</label><input class="fi" id="fGap" type="number" min="0" step="1" placeholder="可留空"></div>
+    <div class="full"><label class="f">半价开放日期（每行一个，或用逗号分隔）</label>
+      <textarea class="fi" id="fDates" placeholder="2024-02-02&#10;2025-11-08"></textarea>
+      <div class="fhelp">格式 YYYY-MM-DD。填写后可用右侧按钮把「半价次数」同步为日期条数。</div></div>
+    <div class="full"><label class="f">文字优惠记录（每行一条）</label>
+      <textarea class="fi" id="fNotes" placeholder="常驻半价&#10;2026/3/7(3折,4999将魂)"></textarea></div>
+  </div><div class="err" id="formErr"></div></div>
+  <div class="foot">
+    <button class="btn" id="fSync">同步次数 = 日期数</button>
+    <span style="flex:1"></span>
+    <button class="btn" id="fCancel">取消</button>
+    <button class="btn primary" id="fSave">保存并重算图表</button>
+  </div>
+</div></div>
+<input type="file" id="importFile" accept=".json,application/json" style="display:none">
+<div id="toast"></div>
+
+<footer><div class="wrap">
+  <b>数据口径与说明</b>
+  <ul>
+    <li>数据源：<b>三国杀将魂合成武将.xlsx</b>，共 8 张工作表；主体使用「史诗」「精品」「将魂合成武将统计」三张最新明细表（统计区间 2017/11/9 – 2026/7/4），另附「史诗统计」「精品统计」两份历史快照做参考。</li>
+    <li>半价事件趋势图按「开放半价合成时间」列中的<b>具体日期</b>聚合（共 827 条）；次数排行、覆盖率等使用表内「开放半价合成次数」字段（合计 852 次）。两者差异来自「常驻半价」「三折优惠」等以文字记录的条目，以及个别行次数与日期列数量不一致，故不强行对齐。</li>
+    <li>原始数据中价格档位总表共 55 档、307 条武将条目，史诗 + 精品明细共 308 位武将，1 条差异源于原表用字不同（如「马云騄 / 马云禄」「孙亁 / 孙乾」）。<b>页面中的价格档位由武将明细实时派生</b>，因此录入或修改武将后档位数会自动变化。</li>
+    <li>「上线时间」「开放合成时间」以 Excel 日期单元格为准；标注「无」的条目表示原表未给出时间，「间隔时间(天)」仅史诗表有记录。</li>
+    <li>本页面为单文件离线网页，所有图表由内嵌 SVG 绘制，不依赖任何外部库或网络连接。<b>自行录入的数据保存在浏览器 localStorage</b>，清理浏览器数据会丢失，请用「导出 JSON」备份；「恢复为 Excel 原始数据」可随时回到初始快照。</li>
+  </ul>
+  <span style="color:var(--dim)">三国杀将魂合成数据可视化 · 由原始工作簿全量解析生成</span>
+</div></footer>
+
+<script id="raw" type="application/json">{"meta":{"title":"三国杀将魂合成武将可视化","range":"2017/11/9 ~ 2026/7/4","generated":"2026-12-29","sheets":["将魂合成武将统计","史诗","史诗(暂未开放将魂合成）","史诗(官阶奖励)","精品","精品(暂未开放将魂合成)","史诗统计","精品统计"]},"tiers":[{"full":1,"half":1,"names":["许褚","诸葛亮","大乔"]},{"full":60,"half":30,"names":["典韦","于禁","界公孙瓒"]},{"full":80,"half":40,"names":["马谡","SP孙尚香","庞德","颜良文丑"]},{"full":100,"half":50,"names":["法正"]},{"full":120,"half":60,"names":["庞统","孟获","太史慈","袁绍"]},{"full":150,"half":75,"names":["张角"]},{"full":160,"half":80,"names":["荀彧","徐晃","曹丕","卧龙诸葛","祝融","孙坚","界袁术"]},{"full":170,"half":85,"names":["徐盛","田丰"]},{"full":180,"half":90,"names":["牛金","何进","马腾","纪灵","潘凤","高顺"]},{"full":190,"half":95,"names":["丁奉"]},{"full":200,"half":100,"names":["界张辽","界郭嘉","李典","SP徐庶","界甘宁","界大乔","朱治","祖茂","何太后","公孙瓒"]},{"full":210,"half":105,"names":["甘夫人"]},{"full":220,"half":110,"names":["董卓","贾诩"]},{"full":230,"half":115,"names":["邓艾","刘表"]},{"full":260,"half":130,"names":["曹彰","刘禅","凌统","程普"]},{"full":270,"half":135,"names":["张郃","曹洪","廖化","界马岱","吴国太","韩当","陈宫"]},{"full":280,"half":140,"names":["乐进","姜维"]},{"full":290,"half":145,"names":["王异","关兴张苞","孙策","伏完"]},{"full":300,"half":150,"names":["界曹操","界司马懿","界夏侯惇","界许褚","曹植","钟会","郭淮","曹真","韩浩史涣","陈群","孙资刘放","SP关羽","SP姜维","文聘","李通","吕虔","杜畿","臧霸","朱灵","陈到","糜夫人","界赵云","徐庶","吴懿","周仓","张松","夏侯氏","张嶷","界关兴张苞","马良","夏侯霸","蒋琬费祎","张昭张纮","陈武董袭","界吕蒙","步练师","孙鲁班","朱桓","顾雍","潘濬","孙鲁育","岑昏","界华佗","SP马超","蔡夫人"]},{"full":310,"half":155,"names":["荀攸","界王异","诸葛瑾","刘协"]},{"full":320,"half":160,"names":["曹昂","界法正"]},{"full":330,"half":165,"names":["关平"]},{"full":340,"half":170,"names":["刘封","邹氏","李儒","伏皇后"]},{"full":350,"half":175,"names":["马岱","马忠","蒋钦","潘璋马忠","虞翻","张任","刘虞"]},{"full":360,"half":180,"names":["曹冲"]},{"full":370,"half":185,"names":["满宠"]},{"full":380,"half":190,"names":["简雍","乐进"]},{"full":400,"half":200,"names":["毌丘俭","卞夫人","界徐晃","曹叡","界曹植","郭皇后","辛宪英","司马朗","界伊籍","界孟获","界祝融","界姜维","界刘禅","黄皓","糜竺","孙亁","邓芝","吕凯","周妃","界张昭张纮","孙休","全琮","卫温诸葛直","界凌统","界吴国太","仲帝袁术","界董卓","星张辽","胡车儿","丁原","杨仪","董承","张鲁","蹋顿","严白虎","SP黄月英","界高顺","郭图逢纪","SP贾诩","SP蔡文姬","刘谌"]},{"full":450,"half":225,"names":["李严"]},{"full":500,"half":250,"names":["界夏侯渊","界典韦","界荀彧","界曹丕","诸葛诞","董昭","唐咨","孟达","严颜","王甫赵雷","界刘备","界关羽","界张飞","界马超","界诸葛亮","界黄月英","界卧龙诸葛","界庞统","李丰","糜芳博士仁","界黄盖","界周瑜","界陆逊","界小乔","界周泰","界孙坚","朱然","吕范","吕岱","界潘璋马忠","界吕布","界张角","界庞德","界颜良文丑","界袁绍","李傕郭汜","刘繇","SP太史慈","樊稠","公孙渊","华歆","界郭淮","宗预","界周仓","孙翊","界程普","界韩当","界刘表","张梁","界顾雍","卢植","星张郃","界简雍","荀谌"]},{"full":540,"half":270,"names":["张宝"]},{"full":600,"half":300,"names":["孙亮","界貂蝉","蔡邕","曹节"]},{"full":666,"half":333,"names":["界甄姬"]},{"full":690,"half":345,"names":["大乔小乔"]},{"full":777,"half":389,"names":["阚泽","孙登"]},{"full":800,"half":400,"names":["界邓艾","张翼","傅肜","神吕蒙","许贡","周鲂","张济","刘琦","张恭"]},{"full":1000,"half":500,"names":["蒯越蒯良","曹休","关银屏","赵统赵广","神周瑜","界孙权","董白","界满宠","界于吉"]},{"full":1250,"half":625,"names":["胡金定"]},{"full":2000,"half":1000,"names":["左慈"]},{"full":3000,"half":1500,"names":["贺齐"]},{"full":3200,"half":1600,"names":["杨修"]},{"full":4000,"half":2000,"names":["界于禁","嵇康","王平","马云禄","赵襄","董允","神张辽","陶谦","界黄忠"]},{"full":4500,"half":2250,"names":["关索"]},{"full":5000,"half":2500,"names":["刘晔","沙摩柯","张星彩","神刘备","孙皓","麴义","沮授"]},{"full":5600,"half":2800,"names":["陈琳"]},{"full":6000,"half":3000,"names":["王粲","张让","王凌","周群"]},{"full":6666,"half":3333,"names":["戏志才","卑弥呼"]},{"full":7000,"half":3500,"names":["郝昭","界钟会","SP司马昭","诸葛瞻","神赵云","苏飞","界李儒","吴景","星周不疑"]},{"full":8000,"half":4000,"names":["王允"]},{"full":9000,"half":4500,"names":["神吕布","士燮"]},{"full":10000,"half":5000,"names":["司马徽"]},{"full":12000,"half":6000,"names":["周处"]},{"full":15555,"half":7778,"names":["王元姬","神陆逊","界左慈","星甘宁","刘璋"]},{"full":16666,"half":8333,"names":["曹婴","张琪瑛","王朗","郑玄","南华老仙"]},{"full":18888,"half":9444,"names":["庞德公"]}],"epics":[{"name":"左慈","type":"史诗","full":2000,"half":1000,"source":"公告无最早上线时间，10宝珠","online":null,"open":null,"gap":null,"cnt":19,"dates":["2017-11-09","2018-08-17","2019-01-26","2019-09-10","2019-11-09","2020-01-17","2020-07-10","2020-11-07","2021-02-11","2021-07-10","2021-11-06","2022-07-09","2023-01-14","2023-04-01","2024-02-02","2024-04-04","2025-01-18","2025-08-16","2026-02-15"],"notes":[]},{"name":"贺齐","type":"史诗","full":3000,"half":1500,"source":"100朵粉桃花","online":"2019-02-23","open":"2019-02-23","gap":0,"cnt":10,"dates":["2021-08-14","2022-04-30","2022-09-24","2023-01-14","2024-02-02","2024-11-23","2025-01-18","2025-06-28","2025-11-22","2026-02-15"],"notes":[]},{"name":"杨修","type":"史诗","full":3200,"half":1600,"source":"最早便在将魂兑换中","online":null,"open":"2015-07-25","gap":null,"cnt":1,"dates":[],"notes":["常驻半价"]},{"name":"界于禁","type":"史诗","full":4000,"half":2000,"source":"公告无上线信息，最早便在界限突破中","online":null,"open":"2021-01-30","gap":null,"cnt":3,"dates":["2023-12-16","2025-11-08","2026-05-16"],"notes":[]},{"name":"嵇康","type":"史诗","full":4000,"half":2000,"source":"中秋盒子，15宝珠","online":"2018-09-22","open":"2023-01-14","gap":1575,"cnt":1,"dates":[],"notes":["常驻半价"]},{"name":"王平","type":"史诗","full":4000,"half":2000,"source":"蜀之魂盒子，15宝珠","online":"2019-04-05","open":"2019-06-07","gap":63,"cnt":15,"dates":["2020-01-17","2020-04-05","2021-02-11","2021-07-10","2021-10-01","2022-01-01","2022-07-09","2022-09-24","2022-11-11","2023-01-14","2024-02-02","2024-08-24","2025-01-18","2025-09-13","2026-02-15"],"notes":[]},{"name":"马云騄","type":"史诗","full":4000,"half":2000,"source":"200份刨冰","online":"2019-06-22","open":"2020-03-20","gap":272,"cnt":13,"dates":["2021-05-01","2021-07-10","2021-12-18","2022-07-09","2022-11-11","2023-01-14","2023-07-15","2024-02-02","2024-07-27","2025-01-18","2025-02-22","2026-01-10","2026-02-15"],"notes":[]},{"name":"赵襄","type":"史诗","full":4000,"half":2000,"source":"201708/11消费15000元宝试用，20170825七夕宝箱正式上线","online":"2017-08-25","open":"2017-12-29","gap":126,"cnt":12,"dates":["2019-11-09","2021-04-03","2021-07-10","2021-11-06","2022-07-09","2022-11-11","2023-01-14","2023-07-01","2024-02-02","2025-01-18","2026-02-15","2026-06-19"],"notes":[]},{"name":"董允","type":"史诗","full":4000,"half":2000,"source":"10宝珠","online":"2019-02-16","open":"2019-08-03","gap":168,"cnt":1,"dates":[],"notes":["2024-03-02(三折，1200将魂)"]},{"name":"神张辽","type":"史诗","full":4000,"half":2000,"source":"250冬日白玫瑰","online":"2020-11-07","open":"2021-04-03","gap":147,"cnt":3,"dates":["2023-04-01","2024-10-19","2025-10-18"],"notes":[]},{"name":"陶谦","type":"史诗","full":4000,"half":2000,"source":"26000元宝秒杀，520礼包概率获得，20170630为66666金票兑换，2宝珠","online":"2017-05-19","open":"2019-05-01","gap":712,"cnt":10,"dates":["2021-01-01","2021-02-11","2021-06-12","2021-09-18","2022-10-01","2022-11-11","2023-01-14","2024-02-02","2025-01-18","2026-02-15"],"notes":[]},{"name":"界黄忠","type":"史诗","full":4000,"half":2000,"source":"公告无上线信息，最早便在界限突破中","online":null,"open":"2023-01-14","gap":null,"cnt":1,"dates":["2023-06-07"],"notes":[]},{"name":"关索","type":"史诗","full":4500,"half":2250,"source":"狗年盒子，15宝珠","online":"2018-02-09","open":"2018-08-17","gap":189,"cnt":0,"dates":[],"notes":[]},{"name":"刘晔","type":"史诗","full":5000,"half":2500,"source":"10宝珠","online":"2017-12-29","open":"2018-07-21","gap":204,"cnt":9,"dates":["2020-11-07","2021-02-11","2022-03-19","2023-01-14","2023-03-18","2024-02-02","2025-01-18","2025-05-17","2026-02-15"],"notes":[]},{"name":"沙摩柯","type":"史诗","full":5000,"half":2500,"source":"大雪盒子，10宝珠","online":"2019-12-07","open":"2022-03-26","gap":840,"cnt":2,"dates":["2024-05-01","2025-07-12"],"notes":[]},{"name":"张星彩","type":"史诗","full":5000,"half":2500,"source":"2015/7/11为888将魂兑换","online":null,"open":"2015-07-11","gap":null,"cnt":8,"dates":["2017-11-09","2018-02-08","2018-08-17","2019-01-26","2022-06-03","2022-12-31","2024-06-22","2026-04-18"],"notes":[]},{"name":"神刘备","type":"史诗","full":5000,"half":2500,"source":"盛典礼券*300兑换","online":"2019-10-01","open":"2020-06-05","gap":248,"cnt":1,"dates":["2023-04-01"],"notes":[]},{"name":"孙皓","type":"史诗","full":5000,"half":2500,"source":"狗年盒子贰号，10宝珠","online":"2018-02-15","open":"2018-04-03","gap":47,"cnt":9,"dates":["2020-06-25","2021-07-10","2021-11-06","2022-11-11","2023-01-14","2024-02-02","2025-01-18","2025-12-20","2026-02-15"],"notes":[]},{"name":"麹义","type":"史诗","full":5000,"half":2500,"source":"10宝珠","online":"2018-07-21","open":"2018-10-20","gap":91,"cnt":2,"dates":["2024-10-01","2026-06-06"],"notes":[]},{"name":"沮授","type":"史诗","full":5000,"half":2500,"source":"长期为消费回馈材料兑换，10宝珠","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"陈琳","type":"史诗","full":5600,"half":2800,"source":"最早的公告便是半价将魂兑换","online":null,"open":"2015-07-11","gap":null,"cnt":1,"dates":[],"notes":["常驻半价"]},{"name":"王粲","type":"史诗","full":6000,"half":3000,"source":"五一盒子，15宝珠","online":"2021-05-01","open":"2022-04-30","gap":364,"cnt":7,"dates":["2022-11-11","2023-01-14","2023-04-15","2023-04-29","2024-02-02","2025-01-18","2025-04-19"],"notes":[]},{"name":"张让","type":"史诗","full":6000,"half":3000,"source":"15宝珠","online":"2017-09-30","open":"2018-05-19","gap":231,"cnt":3,"dates":["2021-02-11","2024-06-08","2025-08-02"],"notes":[]},{"name":"王凌","type":"史诗","full":6000,"half":3000,"source":"15宝珠","online":"2022-02-12","open":"2023-01-14","gap":336,"cnt":2,"dates":["2024-12-28","2026-02-07"],"notes":[]},{"name":"周群","type":"史诗","full":6000,"half":3000,"source":"立冬盒子，15宝珠","online":"2021-11-06","open":"2023-01-14","gap":434,"cnt":1,"dates":["2023-11-25"],"notes":[]},{"name":"戏志才","type":"史诗","full":6666,"half":3333,"source":"15宝珠","online":"2018-05-19","open":"2019-02-03","gap":260,"cnt":3,"dates":["2024-11-09","2025-10-01","2026-07-04"],"notes":[]},{"name":"卑弥呼","type":"史诗","full":6666,"half":3333,"source":"中秋盒子，20宝珠","online":"2019-09-13","open":"2020-04-05","gap":205,"cnt":2,"dates":["2023-05-20","2025-04-04"],"notes":[]},{"name":"郝昭","type":"史诗","full":7000,"half":3500,"source":"端午盒子，20宝珠","online":"2020-06-25","open":"2021-12-18","gap":541,"cnt":4,"dates":["2022-10-22","2023-01-14","2024-02-02","2025-01-18"],"notes":[]},{"name":"界钟会","type":"史诗","full":7000,"half":3500,"source":"冬至盒子，20宝珠","online":"2020-12-19","open":"2021-01-22","gap":34,"cnt":3,"dates":["2023-07-15","2024-08-10","2025-07-12"],"notes":[]},{"name":"SP司马昭","type":"史诗","full":7000,"half":3500,"source":"20190913开放限时体验，20190930盛典盒子，20宝珠","online":"2019-09-13","open":"2020-10-01","gap":384,"cnt":1,"dates":["2024-01-13"],"notes":[]},{"name":"诸葛瞻","type":"史诗","full":7000,"half":3500,"source":"中秋盒子，15宝珠","online":"2020-09-30","open":"2021-01-22","gap":114,"cnt":3,"dates":["2022-12-17","2025-05-31"],"notes":["2023-11-11(3折，2100将魂)"]},{"name":"神赵云","type":"史诗","full":7000,"half":3500,"source":"20宝珠","online":"2018-11-10","open":"2020-08-22","gap":651,"cnt":3,"dates":["2024-02-24","2024-12-07","2026-02-15"],"notes":[]},{"name":"苏飞","type":"史诗","full":7000,"half":3500,"source":"开黑节宝盒(开黑卡*30+史诗宝珠*10)，20宝珠","online":"2020-09-05","open":"2021-04-03","gap":210,"cnt":4,"dates":["2024-05-18","2025-03-15","2026-03-21"],"notes":["2023-08-19(3折，2100将魂)"]},{"name":"界李儒","type":"史诗","full":7000,"half":3500,"source":"踏青盒子，20宝珠","online":"2021-04-03","open":"2022-04-02","gap":364,"cnt":2,"dates":["2023-02-04","2024-07-13"],"notes":[]},{"name":"吴景","type":"史诗","full":7000,"half":3500,"source":"中秋盒子，20宝珠","online":"2021-09-18","open":"2023-01-14","gap":483,"cnt":2,"dates":["2023-09-02","2025-08-30"],"notes":[]},{"name":"星周不疑","type":"史诗","full":7000,"half":3500,"source":"10元玲琅奇境签到获得，20251220开放30宝珠兑换","online":"2023-12-16","open":"2024-09-14","gap":273,"cnt":0,"dates":[],"notes":[]},{"name":"王允","type":"史诗","full":8000,"half":4000,"source":"猪年盒子贰号，40宝珠","online":"2019-02-03","open":"2019-08-03","gap":181,"cnt":4,"dates":["2022-10-01","2023-01-14","2024-02-02","2025-01-18"],"notes":[]},{"name":"神吕布","type":"史诗","full":9000,"half":4500,"source":"国庆盒子，30宝珠","online":"2017-09-30","open":"2019-10-01","gap":731,"cnt":2,"dates":["2023-09-29"],"notes":["2025-02-28(3折, 2700将魂)"]},{"name":"士燮","type":"史诗","full":9000,"half":4500,"source":"20210721比赛奖励使用，20210825七夕宝箱，30宝珠","online":"2017-07-21","open":"2018-04-03","gap":256,"cnt":1,"dates":[],"notes":["常驻6000将魂合成"]},{"name":"司马徽","type":"史诗","full":10000,"half":5000,"source":"圣诞盒子，30宝珠","online":"2018-12-22","open":"2020-10-01","gap":649,"cnt":0,"dates":[],"notes":[]},{"name":"周处","type":"史诗","full":12000,"half":6000,"source":"七夕盒子，30宝珠","online":"2021-08-14","open":"2026-07-04","gap":1785,"cnt":0,"dates":[],"notes":[]},{"name":"王元姬","type":"史诗","full":15555,"half":7778,"source":"40宝珠","online":"2019-09-13","open":"2021-08-28","gap":715,"cnt":3,"dates":["2024-07-13","2026-01-01","2026-07-04"],"notes":[]},{"name":"神陆逊","type":"史诗","full":15555,"half":7778,"source":"七夕福袋，40宝珠","online":"2019-08-03","open":"2020-01-17","gap":167,"cnt":3,"dates":["2024-09-14","2025-07-12","2026-07-04"],"notes":[]},{"name":"界左慈","type":"史诗","full":15555,"half":7778,"source":"鼠年福袋，40宝珠","online":"2020-01-17","open":"2020-08-22","gap":218,"cnt":3,"dates":["2024-02-02","2025-05-01","2026-04-04"],"notes":[]},{"name":"星甘宁","type":"史诗","full":15555,"half":7778,"source":"开黑节宝盒，40宝珠","online":"2020-09-05","open":"2025-01-28","gap":1606,"cnt":1,"dates":["2025-12-06"],"notes":[]},{"name":"刘璋","type":"史诗","full":15555,"half":7778,"source":"盛典礼盒，40宝珠","online":"2021-12-18","open":"2026-02-15","gap":1520,"cnt":1,"dates":["2026-07-04"],"notes":[]},{"name":"曹婴","type":"史诗","full":16666,"half":8333,"source":"鼠年壹号，50宝珠","online":"2020-01-24","open":"2021-01-21","gap":363,"cnt":2,"dates":["2025-01-18"],"notes":["2026/3/7(3折,4999将魂)"]},{"name":"张琪瑛","type":"史诗","full":16666,"half":8333,"source":"春分盒子，50宝珠","online":"2020-03-20","open":"2021-01-21","gap":307,"cnt":2,"dates":["2025-02-09","2026-01-24"],"notes":[]},{"name":"王朗","type":"史诗","full":16666,"half":8333,"source":"狗年盒子，50宝珠","online":"2018-02-08","open":"2024-02-09","gap":2192,"cnt":1,"dates":["2024-08-31"],"notes":[]},{"name":"郑玄","type":"史诗","full":16666,"half":8333,"source":"七夕福袋，50宝珠","online":"2020-08-22","open":"2025-07-12","gap":1785,"cnt":1,"dates":["2026-05-01"],"notes":[]},{"name":"南华老仙","type":"史诗","full":16666,"half":8333,"source":"七夕盒子，50宝珠","online":"2021-08-14","open":"2026-07-04","gap":1785,"cnt":0,"dates":[],"notes":[]},{"name":"庞德公","type":"史诗","full":18888,"half":9444,"source":"七夕盒子，60宝珠","online":"2018-08-17","open":"2019-09-13","gap":392,"cnt":1,"dates":["2025-07-12"],"notes":[]}],"premiums":[{"name":"许褚","type":"精品","full":1,"half":1,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"诸葛亮","type":"精品","full":1,"half":1,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"大乔","type":"精品","full":1,"half":1,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"典韦","type":"精品","full":60,"half":30,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"于禁","type":"精品","full":60,"half":30,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界公孙瓒","type":"精品","full":60,"half":30,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"马谡","type":"精品","full":80,"half":40,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"SP孙尚香","type":"精品","full":80,"half":40,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2024-02-02"],"notes":[]},{"name":"庞德","type":"精品","full":80,"half":40,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"颜良文丑","type":"精品","full":80,"half":40,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"法正","type":"精品","full":100,"half":50,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"庞统","type":"精品","full":120,"half":60,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"孟获","type":"精品","full":120,"half":60,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"太史慈","type":"精品","full":120,"half":60,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"袁绍","type":"精品","full":120,"half":60,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"张角","type":"精品","full":150,"half":75,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"荀彧","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"徐晃","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"曹丕","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"卧龙诸葛","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"祝融","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2018-02-08"],"notes":[]},{"name":"孙坚","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2018-08-17"],"notes":[]},{"name":"界袁术","type":"精品","full":160,"half":80,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"徐盛","type":"精品","full":170,"half":85,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"田丰","type":"精品","full":170,"half":85,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"牛金","type":"精品","full":180,"half":90,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"何进","type":"精品","full":180,"half":90,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"马腾","type":"精品","full":180,"half":90,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"纪灵","type":"精品","full":180,"half":90,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"潘凤","type":"精品","full":180,"half":90,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"高顺","type":"精品","full":180,"half":90,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"丁奉","type":"精品","full":190,"half":95,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界张辽","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界郭嘉","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2020-08-07","2023-07-15"],"notes":[]},{"name":"李典","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"SP徐庶","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界甘宁","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界大乔","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-08-03"],"notes":[]},{"name":"朱治","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2017-12-08"],"notes":[]},{"name":"祖茂","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-12-07"],"notes":[]},{"name":"何太后","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"公孙瓒","type":"精品","full":200,"half":100,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"甘夫人","type":"精品","full":210,"half":105,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"董卓","type":"精品","full":220,"half":110,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"贾诩","type":"精品","full":220,"half":110,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"邓艾","type":"精品","full":230,"half":115,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"刘表","type":"精品","full":230,"half":115,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"曹彰","type":"精品","full":260,"half":130,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"刘禅","type":"精品","full":260,"half":130,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"凌统","type":"精品","full":260,"half":130,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"程普","type":"精品","full":260,"half":130,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"张郃","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2018-02-08"],"notes":[]},{"name":"曹洪","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-11-09"],"notes":[]},{"name":"廖化","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界马岱","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"吴国太","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"韩当","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"陈宫","type":"精品","full":270,"half":135,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2024-02-24"],"notes":[]},{"name":"乐进","type":"精品","full":280,"half":140,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":[],"notes":[]},{"name":"姜维","type":"精品","full":280,"half":140,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":[],"notes":[]},{"name":"王异","type":"精品","full":290,"half":145,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":[],"notes":[]},{"name":"关兴张苞","type":"精品","full":290,"half":145,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":[],"notes":[]},{"name":"孙策","type":"精品","full":290,"half":145,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2017-11-09","2019-08-03"],"notes":[]},{"name":"伏完","type":"精品","full":290,"half":145,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2018-12-22","2019-01-26"],"notes":[]},{"name":"界曹操","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":[],"notes":[]},{"name":"界司马懿","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":[],"notes":[]},{"name":"界夏侯惇","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":[],"notes":[]},{"name":"界许褚","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":13,"dates":["2017-12-08","2020-01-17","2020-07-10","2021-01-01","2021-02-11","2021-05-21","2022-05-21","2023-05-20","2023-06-07","2023-09-16","2025-04-04","2025-12-20","2026-06-19"],"notes":[]},{"name":"曹植","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2019-09-10","2020-02-08","2020-11-27"],"notes":[]},{"name":"钟会","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-05-01"],"notes":[]},{"name":"郭淮","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"曹真","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"韩浩史涣","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"陈群","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"孙资刘放","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2019-12-07","2020-01-17","2020-09-05"],"notes":[]},{"name":"SP关羽","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"SP姜维","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-03-16"],"notes":[]},{"name":"文聘","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-10-01"],"notes":[]},{"name":"李通","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2019-09-10","2020-02-08","2020-06-05","2020-06-25","2025-10-01"],"notes":[]},{"name":"吕虔","type":"精品","full":300,"half":150,"source":"","online":null,"open":"2021-01-01","gap":null,"cnt":1,"dates":["2022-12-31"],"notes":[]},{"name":"杜畿","type":"精品","full":300,"half":150,"source":"","online":null,"open":"2021-10-22","gap":null,"cnt":4,"dates":["2022-10-22","2023-10-21","2025-05-17","2026-01-10"],"notes":[]},{"name":"臧霸","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"朱灵","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2019-03-16","2019-07-06"],"notes":[]},{"name":"陈到","type":"精品","full":300,"half":150,"source":"端午盒子","online":"2020-06-25","open":"2020-10-01","gap":null,"cnt":6,"dates":["2021-06-12","2022-06-18","2024-04-04","2024-07-27","2025-02-22","2025-12-06"],"notes":[]},{"name":"糜夫人","type":"精品","full":300,"half":150,"source":"立冬福袋","online":"2021-11-06","open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界赵云","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2019-12-21","2020-06-25","2021-08-28","2022-02-12","2022-07-09"],"notes":[]},{"name":"徐庶","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"吴懿","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"周仓","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2021-01-01"],"notes":[]},{"name":"张松","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"夏侯氏","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2019-05-18","2019-09-10","2023-09-29"],"notes":[]},{"name":"张嶷","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2017-11-09","2020-12-19"],"notes":[]},{"name":"界关兴张苞","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"马良","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-03-16"],"notes":[]},{"name":"夏侯霸","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-01-26"],"notes":[]},{"name":"蒋琬费祎","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2020-09-05"],"notes":[]},{"name":"张昭张纮","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2018-08-17","2019-01-26"],"notes":[]},{"name":"陈武董袭","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2017-12-08","2023-02-18"],"notes":[]},{"name":"界吕蒙","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2019-10-01","2019-12-21","2021-08-28","2025-05-01"],"notes":[]},{"name":"步练师","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2017-12-08","2019-05-01"],"notes":[]},{"name":"孙鲁班","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"朱桓","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2021-06-26","2021-10-22","2023-06-03"],"notes":[]},{"name":"顾雍","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2017-12-08"],"notes":[]},{"name":"潘濬","type":"精品","full":300,"half":150,"source":"","online":null,"open":"2021-04-03","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"孙鲁育","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2017-11-09","2019-07-06"],"notes":[]},{"name":"岑昏","type":"精品","full":300,"half":150,"source":"","online":null,"open":"2018-11-10","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界华佗","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"SP马超","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2018-02-08","2018-08-17","2019-11-09","2020-05-16"],"notes":[]},{"name":"蔡夫人","type":"精品","full":300,"half":150,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2023-12-30"],"notes":[]},{"name":"荀攸","type":"精品","full":310,"half":155,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界王异","type":"精品","full":310,"half":155,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2017-11-09"],"notes":[]},{"name":"诸葛瑾","type":"精品","full":310,"half":155,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"刘协","type":"精品","full":310,"half":155,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2018-12-22","2019-03-16","2019-08-03"],"notes":[]},{"name":"曹昂","type":"精品","full":320,"half":160,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界法正","type":"精品","full":320,"half":160,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2024-11-09","2025-07-12","2026-02-07","2026-05-16"],"notes":[]},{"name":"关平","type":"精品","full":330,"half":165,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2021-07-24"],"notes":[]},{"name":"刘封","type":"精品","full":340,"half":170,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"邹氏","type":"精品","full":340,"half":170,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2017-12-08"],"notes":[]},{"name":"李儒","type":"精品","full":340,"half":170,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"伏皇后","type":"精品","full":340,"half":170,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"马岱","type":"精品","full":350,"half":175,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2017-11-09"],"notes":[]},{"name":"马忠","type":"精品","full":350,"half":175,"source":"2018年6月银币兑换，21888银币","online":"2018-05-19","open":"2018-08-17","gap":null,"cnt":2,"dates":["2020-07-10","2020-10-01"],"notes":[]},{"name":"蒋钦","type":"精品","full":350,"half":175,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2023-03-18","2024-03-16","2025-04-19","2025-11-08","2026-02-15"],"notes":[]},{"name":"潘璋马忠","type":"精品","full":350,"half":175,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"虞翻","type":"精品","full":350,"half":175,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2017-11-09"],"notes":[]},{"name":"张任","type":"精品","full":350,"half":175,"source":"2018年9月银币兑换，21888银币","online":"2018-08-17","open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"刘虞","type":"精品","full":350,"half":175,"source":"","online":null,"open":"2018-07-21","gap":null,"cnt":2,"dates":["2019-12-07","2020-04-05"],"notes":[]},{"name":"曹冲","type":"精品","full":360,"half":180,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-07-06"],"notes":[]},{"name":"满宠","type":"精品","full":370,"half":185,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-10-01"],"notes":[]},{"name":"简雍","type":"精品","full":380,"half":190,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2018-02-08","2019-05-01"],"notes":[]},{"name":"乐进","type":"精品","full":380,"half":190,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2019-03-16","2019-07-06"],"notes":[]},{"name":"毌丘俭","type":"精品","full":400,"half":200,"source":"七夕盒子","online":"2020-08-22","open":"2020-10-01","gap":null,"cnt":2,"dates":["2021-08-14","2024-11-23"],"notes":[]},{"name":"卞夫人","type":"精品","full":400,"half":200,"source":"中秋福袋","online":"2021-09-18","open":null,"gap":null,"cnt":3,"dates":["2024-08-31","2025-02-28","2026-01-10"],"notes":[]},{"name":"界徐晃","type":"精品","full":400,"half":200,"source":"盛典盒子","online":"2019-10-01","open":"2019-10-01","gap":null,"cnt":8,"dates":["2020-11-27","2022-04-16","2023-09-16","2024-06-22","2024-09-14","2024-12-07","2025-08-16","2026-03-21"],"notes":[]},{"name":"曹叡","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2017-02-27","gap":null,"cnt":4,"dates":["2019-05-18","2019-08-03","2020-08-22","2023-06-03"],"notes":[]},{"name":"界曹植","type":"精品","full":400,"half":200,"source":"中秋盒子","online":"2020-10-01","open":"2021-08-28","gap":null,"cnt":6,"dates":["2021-09-18","2022-06-03","2022-09-24","2023-09-02","2024-07-13","2024-11-09"],"notes":[]},{"name":"郭皇后","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2019-05-18","2019-08-03","2020-08-22"],"notes":[]},{"name":"辛宪英","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2020-03-14","gap":null,"cnt":4,"dates":["2020-10-24","2021-10-22","2025-06-28","2026-05-01"],"notes":[]},{"name":"司马朗","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2019-01-26","2019-09-10","2023-03-18","2024-03-16"],"notes":[]},{"name":"界伊籍","type":"精品","full":400,"half":200,"source":"2019第四季度排位大师奖励","online":"2019-10-01","open":"2021-07-10","gap":null,"cnt":6,"dates":["2021-10-01","2022-08-27","2024-10-01","2025-02-09","2025-08-02","2026-01-24"],"notes":[]},{"name":"界孟获","type":"精品","full":400,"half":200,"source":"盛典盒子","online":"2019-10-01","open":"2019-10-01","gap":null,"cnt":6,"dates":["2021-04-03","2023-07-01","2024-05-18","2024-10-19","2025-03-15","2025-08-30"],"notes":[]},{"name":"界祝融","type":"精品","full":400,"half":200,"source":"盛典盒子","online":"2019-10-01","open":"2019-10-01","gap":null,"cnt":6,"dates":["2021-04-03","2023-07-01","2024-05-18","2024-10-19","2025-03-15","2025-08-30"],"notes":[]},{"name":"界姜维","type":"精品","full":400,"half":200,"source":"鼠年壹号","online":"2020-01-24","open":"2020-10-01","gap":null,"cnt":7,"dates":["2021-01-16","2021-07-10","2022-03-05","2024-06-08","2024-12-28","2025-12-06","2026-04-04"],"notes":[]},{"name":"界刘禅","type":"精品","full":400,"half":200,"source":"春分盒子","online":"2020-03-20","open":"2020-10-01","gap":null,"cnt":5,"dates":["2021-03-20","2022-03-19","2024-06-08","2024-12-07","2026-04-18"],"notes":[]},{"name":"黄皓","type":"精品","full":400,"half":200,"source":"君臣礼包(4900元宝，黄皓+刘禅)","online":"2017-12-29","open":"2018-04-03","gap":null,"cnt":2,"dates":["2019-12-21","2020-04-05"],"notes":[]},{"name":"糜竺","type":"精品","full":400,"half":200,"source":"2017年8月银币兑换，21888银币","online":"2017-08-25","open":null,"gap":null,"cnt":4,"dates":["2019-11-09","2020-02-08","2020-06-05","2021-01-16"],"notes":[]},{"name":"孙亁","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":8,"dates":["2020-08-07","2020-11-07","2021-01-01","2021-02-11","2021-07-24","2022-12-31","2025-04-19","2026-06-19"],"notes":[]},{"name":"邓芝","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2021-05-29","gap":null,"cnt":2,"dates":["2021-10-01","2022-08-27"],"notes":[]},{"name":"吕凯","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2022-01-01","gap":null,"cnt":2,"dates":["2022-12-31","2023-12-30"],"notes":[]},{"name":"周妃","type":"精品","full":400,"half":200,"source":"七夕福袋","online":"2020-08-22","open":"2020-10-01","gap":null,"cnt":5,"dates":["2021-08-14","2024-05-18","2024-07-27","2024-12-28","2025-12-06"],"notes":[]},{"name":"界张昭张纮","type":"精品","full":400,"half":200,"source":"春分福袋","online":"2020-03-20","open":"2020-10-01","gap":null,"cnt":8,"dates":["2021-03-20","2022-03-19","2023-03-03","2024-03-02","2024-10-01","2025-05-01","2025-07-12","2026-04-18"],"notes":[]},{"name":"孙休","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":3,"dates":["2018-08-17","2019-07-06"],"notes":[]},{"name":"全琮","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2020-03-20"],"notes":[]},{"name":"卫温诸葛直","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2020-10-01","gap":null,"cnt":3,"dates":["2021-05-01","2023-03-03","2024-03-02"],"notes":[]},{"name":"界凌统","type":"精品","full":400,"half":200,"source":"中秋福袋","online":"2020-10-01","open":"2021-08-28","gap":null,"cnt":9,"dates":["2021-09-18","2022-06-03","2022-09-24","2023-04-29","2023-09-02","2024-06-22","2024-07-13","2025-02-09","2026-01-01"],"notes":[]},{"name":"界吴国太","type":"精品","full":400,"half":200,"source":"五一福袋","online":"2020-05-01","open":"2020-10-01","gap":null,"cnt":6,"dates":["2021-05-01","2021-11-06","2023-04-29","2024-04-04","2024-10-01","2025-05-31"],"notes":[]},{"name":"仲帝袁术","type":"精品","full":400,"half":200,"source":"端午福袋","online":"2020-06-25","open":"2020-10-01","gap":null,"cnt":6,"dates":["2021-06-12","2022-06-18","2024-04-04","2025-05-31","2025-12-20","2026-06-19"],"notes":[]},{"name":"界董卓","type":"精品","full":400,"half":200,"source":"鼠年福袋","online":"2020-01-24","open":"2020-10-01","gap":null,"cnt":5,"dates":["2022-03-05","2023-02-18","2024-06-22","2025-03-15","2026-03-07"],"notes":[]},{"name":"星张辽","type":"精品","full":400,"half":200,"source":"开黑节宝盒","online":"2020-09-05","open":"2021-08-28","gap":null,"cnt":4,"dates":["2022-09-24","2023-09-02","2025-09-13","2026-04-04"],"notes":[]},{"name":"胡车儿","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2021-11-26","gap":null,"cnt":5,"dates":["2022-11-25","2023-11-25","2024-09-14","2025-02-22","2025-10-18"],"notes":[]},{"name":"丁原","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2022-02-12","2022-08-27","2024-08-24","2025-02-28"],"notes":[]},{"name":"杨仪","type":"精品","full":400,"half":200,"source":"冬至盒子","online":"2020-12-19","open":"2021-11-06","gap":null,"cnt":3,"dates":["2022-11-25","2023-11-25","2025-04-04"],"notes":[]},{"name":"董承","type":"精品","full":400,"half":200,"source":"冬至福袋","online":"2020-12-20","open":"2021-11-06","gap":null,"cnt":4,"dates":["2022-11-25","2023-11-25","2025-05-17","2025-11-22"],"notes":[]},{"name":"张鲁","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2017-10-01","gap":null,"cnt":4,"dates":["2020-01-17","2021-05-01","2023-12-16","2026-05-01"],"notes":[]},{"name":"蹋顿","type":"精品","full":400,"half":200,"source":"20170519为20230银币兑换","online":null,"open":null,"gap":null,"cnt":2,"dates":["2019-12-07","2022-01-01"],"notes":[]},{"name":"严白虎","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2017-12-29","gap":null,"cnt":2,"dates":["2020-03-20","2025-10-01"],"notes":[]},{"name":"SP黄月英","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2020-02-08"],"notes":[]},{"name":"界高顺","type":"精品","full":400,"half":200,"source":"五一盒子","online":"2020-05-01","open":"2020-10-01","gap":null,"cnt":6,"dates":["2021-05-01","2021-11-06","2023-04-29","2024-04-04","2025-04-04","2026-03-07"],"notes":[]},{"name":"郭图逢纪","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2019-11-09","2020-05-16","2020-09-05","2022-07-23","2023-08-05"],"notes":[]},{"name":"SP贾诩","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2019-01-26","2019-03-16","2019-05-01","2019-07-06","2019-10-01"],"notes":[]},{"name":"SP蔡文姬","type":"精品","full":400,"half":200,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2018-02-08","2019-01-26","2019-05-01","2023-12-16"],"notes":[]},{"name":"刘谌","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2017-04-27","gap":null,"cnt":4,"dates":["2018-02-08","2019-01-26","2019-11-09","2020-01-17"],"notes":[]},{"name":"孙乾","type":"精品","full":400,"half":200,"source":"","online":null,"open":"2018-11-09","gap":null,"cnt":1,"dates":["2026-06-29"],"notes":[]},{"name":"李严","type":"精品","full":450,"half":225,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2019-05-01","2019-12-21","2020-06-05","2025-08-02","2025-11-22"],"notes":[]},{"name":"界夏侯渊","type":"精品","full":500,"half":250,"source":"2018年8月银币兑换，21888银币","online":"2018-07-21","open":"2018-10-20","gap":null,"cnt":6,"dates":["2019-01-26","2019-12-07","2020-03-20","2021-02-11","2024-10-01","2025-06-28"],"notes":[]},{"name":"界典韦","type":"精品","full":500,"half":250,"source":"七夕盒子","online":"2019-08-03","open":"2019-08-03","gap":null,"cnt":6,"dates":["2020-10-24","2021-06-26","2022-04-30","2023-04-15","2024-05-01","2024-11-23"],"notes":[]},{"name":"界荀彧","type":"精品","full":500,"half":250,"source":"七夕盒子","online":"2019-08-03","open":"2019-08-03","gap":null,"cnt":3,"dates":["2020-10-24","2021-06-26","2023-06-03"],"notes":[]},{"name":"界曹丕","type":"精品","full":500,"half":250,"source":"大雪盒子","online":"2019-12-07","open":"2020-05-01","gap":null,"cnt":7,"dates":["2020-12-19","2022-02-12","2022-04-16","2025-02-22","2025-07-12","2026-01-24","2026-04-18"],"notes":[]},{"name":"诸葛诞","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2018-08-17","2019-01-26","2019-03-16","2019-05-01","2019-07-06"],"notes":[]},{"name":"董昭","type":"精品","full":500,"half":250,"source":"上线直接开放合成并进入招募令奖池","online":"2021-08-15","open":"2021-08-15","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"唐咨","type":"精品","full":500,"half":250,"source":"上线直接开放合成并进入招募令奖池","online":"2021-08-15","open":"2021-08-15","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"孟达","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2021-07-10","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"严颜","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2019-10-01","gap":null,"cnt":7,"dates":["2020-07-10","2020-11-07","2021-12-18","2023-02-04","2024-02-24","2024-07-27","2025-03-15"],"notes":[]},{"name":"王甫赵累","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2022-03-26","gap":null,"cnt":6,"dates":["2023-02-04","2024-02-24","2024-08-24","2024-08-31","2025-08-16","2026-02-07"],"notes":[]},{"name":"界刘备","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2019-05-01"],"notes":[]},{"name":"界关羽","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界张飞","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":10,"dates":["2018-08-17","2018-12-22","2019-05-18","2019-11-09","2020-08-07","2020-11-27","2021-09-18","2022-06-03","2023-06-07","2023-09-29"],"notes":[]},{"name":"界马超","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2018-12-22"],"notes":[]},{"name":"界诸葛亮","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2020-03-14","gap":null,"cnt":9,"dates":["2020-07-10","2020-08-22","2020-11-07","2021-01-16","2021-08-14","2022-04-30","2024-05-01","2024-08-10","2025-05-01"],"notes":[]},{"name":"界黄月英","type":"精品","full":500,"half":250,"source":"2019年3月银币兑换，21888银币","online":"2019-02-16","open":"2019-08-03","gap":null,"cnt":8,"dates":["2020-08-22","2021-01-01","2021-05-21","2021-08-14","2022-05-21","2023-05-20","2023-09-29","2024-08-10"],"notes":[]},{"name":"界卧龙诸葛","type":"精品","full":500,"half":250,"source":"七夕福袋","online":"2019-08-03","open":"2019-08-03","gap":null,"cnt":5,"dates":["2021-04-03","2023-03-03","2023-07-01","2024-03-02","2024-11-23"],"notes":[]},{"name":"界庞统","type":"精品","full":500,"half":250,"source":"2019年10月银币兑换，21888银币","online":"2019-10-01","open":"2020-01-24","gap":null,"cnt":9,"dates":["2020-10-01","2021-10-01","2022-02-12","2022-04-16","2023-03-03","2023-04-15","2023-09-16","2024-03-02","2025-04-04"],"notes":[]},{"name":"李丰","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2017-12-22","gap":null,"cnt":3,"dates":["2019-03-16","2025-06-28","2026-01-24"],"notes":[]},{"name":"糜芳博士仁","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2021-07-10","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界黄盖","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2023-06-07"],"notes":[]},{"name":"界周瑜","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":9,"dates":["2017-11-09","2018-08-17","2019-05-18","2019-08-03","2020-08-22","2022-01-01","2023-12-30","2024-08-10","2026-07-04"],"notes":[]},{"name":"界陆逊","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2017-11-09","2019-07-06"],"notes":[]},{"name":"界小乔","type":"精品","full":500,"half":250,"source":"七夕盒子","online":"2018-08-16","open":"2018-11-10","gap":null,"cnt":11,"dates":["2019-05-18","2019-08-03","2019-10-01","2020-06-05","2020-08-22","2021-05-21","2022-05-21","2023-05-20","2024-08-10","2026-06-06"],"notes":["2025/11//8"]},{"name":"界周泰","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2017-12-08"],"notes":[]},{"name":"界孙坚","type":"精品","full":500,"half":250,"source":"大雪福袋","online":"2019-12-07","open":"2020-05-01","gap":null,"cnt":6,"dates":["2020-12-19","2022-02-12","2022-04-16","2023-04-15","2024-06-22","2024-12-07"],"notes":[]},{"name":"朱然","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":4,"dates":["2018-02-08","2018-12-22","2020-03-20","2020-04-05"],"notes":[]},{"name":"吕范","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2020-03-14","gap":null,"cnt":2,"dates":["2025-10-01","2026-03-21"],"notes":[]},{"name":"吕岱","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2020-03-28","gap":null,"cnt":4,"dates":["2021-04-03","2021-07-10","2021-10-01","2023-07-01"],"notes":[]},{"name":"界潘璋马忠","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2022-01-30","gap":null,"cnt":2,"dates":["2022-12-31","2024-11-09"],"notes":[]},{"name":"界吕布","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2018-02-08"],"notes":[]},{"name":"界张角","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界庞德","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2019-08-15","gap":null,"cnt":1,"dates":["2022-06-03"],"notes":[]},{"name":"界颜良文丑","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2019-11-28","gap":null,"cnt":9,"dates":["2020-09-05","2021-10-22","2022-04-30","2022-07-23","2023-03-03","2023-08-05","2024-03-02","2024-05-01","2025-05-17"],"notes":[]},{"name":"界袁绍","type":"精品","full":500,"half":250,"source":"中秋福袋","online":"2019-09-13","open":"2019-09-13","gap":null,"cnt":6,"dates":["2020-10-01","2021-05-21","2021-08-28","2022-04-30","2024-05-01","2026-02-07"],"notes":[]},{"name":"李傕郭汜","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"刘繇","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2020-10-01","2021-03-20","2022-03-19","2023-03-18","2024-03-16"],"notes":[]},{"name":"SP太史慈","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2020-04-05","2020-06-25"],"notes":[]},{"name":"樊稠","type":"精品","full":500,"half":250,"source":"2020年2月银币兑换，21888银币","online":"2020-01-24","open":"2020-08-01","gap":null,"cnt":10,"dates":["2020-10-24","2021-01-16","2021-03-20","2021-07-24","2021-12-18","2022-03-19","2023-02-04","2024-02-24","2025-04-19","2026-03-07"],"notes":[]},{"name":"公孙渊","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2019-01-26","2019-09-10","2019-11-09","2020-01-17","2020-05-16"],"notes":[]},{"name":"华歆","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2023-09-29","gap":null,"cnt":2,"dates":["2024-08-31","2025-02-22"],"notes":[]},{"name":"界郭淮","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2023-04-01","gap":null,"cnt":5,"dates":["2024-07-13","2024-09-14","2025-02-09","2025-10-18","2026-01-01"],"notes":[]},{"name":"宗预","type":"精品","full":500,"half":250,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2023-02-18","2025-04-19"],"notes":[]},{"name":"界周仓","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2023-07-01","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界顾雍","type":"精品","full":500,"half":250,"source":"2021年12月银币兑换，21888银币","online":"2021-11-26","open":"2022-08-27","gap":null,"cnt":3,"dates":["2024-11-09","2025-10-18","2026-05-16"],"notes":[]},{"name":"孙翊","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2025-01-28","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界程普","type":"精品","full":500,"half":250,"source":"牛年福袋","online":"2021-02-11","open":"2025-01-28","gap":null,"cnt":1,"dates":["2025-09-13"],"notes":[]},{"name":"界韩当","type":"精品","full":500,"half":250,"source":"牛年福袋","online":"2021-02-12","open":"2025-01-28","gap":null,"cnt":1,"dates":["2025-08-30"],"notes":[]},{"name":"界刘表","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2025-01-28","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"张梁","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2025-01-28","gap":null,"cnt":1,"dates":["2025-08-02"],"notes":[]},{"name":"卢植","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2019-10-01","gap":null,"cnt":7,"dates":["2020-05-16","2020-06-25","2021-06-12","2022-06-18","2024-01-13","2025-08-16","2026-03-21"],"notes":[]},{"name":"星张郃","type":"精品","full":500,"half":250,"source":"","online":null,"open":"2022-10-01","gap":null,"cnt":1,"dates":["2023-09-02"],"notes":[]},{"name":"界简雍","type":"精品","full":500,"half":250,"source":"踏青福袋","online":"2021-04-03","open":null,"gap":null,"cnt":1,"dates":["2026-06-06"],"notes":[]},{"name":"荀谌","type":"精品","full":500,"half":250,"source":"五一盒子","online":"2021-05-01","open":null,"gap":null,"cnt":1,"dates":["2026-07-04"],"notes":[]},{"name":"张宝","type":"精品","full":540,"half":270,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"孙亮","type":"精品","full":600,"half":300,"source":"","online":null,"open":"2019-10-25","gap":null,"cnt":9,"dates":["2020-05-16","2021-06-12","2021-10-22","2022-06-18","2023-09-16","2023-12-16","2024-07-27","2025-02-28","2025-11-22"],"notes":[]},{"name":"界貂蝉","type":"精品","full":600,"half":300,"source":"","online":null,"open":"2019-06-25","gap":null,"cnt":8,"dates":["2019-12-21","2020-02-08","2020-07-10","2020-08-07","2020-12-19","2023-07-15","2025-12-20","2026-02-15"],"notes":[]},{"name":"蔡邕","type":"精品","full":600,"half":300,"source":"","online":null,"open":null,"gap":null,"cnt":9,"dates":["2020-03-20","2020-06-05","2020-11-27","2021-06-26","2021-08-28","2023-06-03","2025-05-31","2026-01-10","2026-03-07"],"notes":[]},{"name":"曹节","type":"精品","full":600,"half":300,"source":"","online":null,"open":null,"gap":null,"cnt":2,"dates":["2019-08-03","2019-11-09"],"notes":[]},{"name":"界甄姬","type":"精品","full":666,"half":333,"source":"","online":null,"open":"2020-06-13","gap":null,"cnt":5,"dates":["2022-10-22","2023-10-21","2024-11-23","2025-09-13","2026-03-21"],"notes":[]},{"name":"大乔小乔","type":"精品","full":690,"half":345,"source":"","online":null,"open":null,"gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"阚泽","type":"精品","full":777,"half":389,"source":"","online":null,"open":null,"gap":null,"cnt":8,"dates":["2021-02-11","2021-07-10","2022-10-22","2023-10-21","2024-08-24","2025-06-28","2026-01-24","2026-05-16"],"notes":[]},{"name":"孙登","type":"精品","full":777,"half":389,"source":"","online":null,"open":"2018-10-20","gap":null,"cnt":7,"dates":["2020-03-20","2020-10-01","2020-12-19","2024-05-18","2024-10-19","2025-10-01","2026-04-04"],"notes":[]},{"name":"界邓艾","type":"精品","full":800,"half":400,"source":"鼠年大吉","online":"2020-01-24","open":"2020-10-01","gap":null,"cnt":5,"dates":["2021-07-10","2024-06-08","2024-10-19","2025-09-13","2026-04-18"],"notes":[]},{"name":"张翼","type":"精品","full":800,"half":400,"source":"2020年10月银币兑换，21888银币","online":"2020-10-01","open":"2021-03-27","gap":null,"cnt":5,"dates":["2021-09-18","2022-03-19","2025-07-12","2026-01-10","2026-06-06"],"notes":[]},{"name":"傅肜","type":"精品","full":800,"half":400,"source":"","online":null,"open":"2021-10-01","gap":null,"cnt":5,"dates":["2022-11-25","2023-11-25","2024-09-14","2025-01-18","2025-10-18"],"notes":[]},{"name":"神吕蒙","type":"精品","full":800,"half":400,"source":"","online":null,"open":"2019-08-15","gap":null,"cnt":7,"dates":["2021-11-06","2023-04-01","2024-01-13","2025-01-18","2025-11-08","2026-02-15","2026-07-04"],"notes":[]},{"name":"许贡","type":"精品","full":800,"half":400,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2021-12-18"],"notes":[]},{"name":"周鲂","type":"精品","full":800,"half":400,"source":"","online":null,"open":"2022-04-02","gap":null,"cnt":4,"dates":["2023-02-18","2025-02-28","2025-08-30","2026-06-19"],"notes":[]},{"name":"张济","type":"精品","full":800,"half":400,"source":"","online":null,"open":"2020-11-27","gap":null,"cnt":4,"dates":["2022-01-01","2023-12-30","2025-05-31","2026-02-07"],"notes":[]},{"name":"刘琦","type":"精品","full":800,"half":400,"source":"","online":null,"open":"2019-08-03","gap":null,"cnt":3,"dates":["2020-02-08","2020-06-25","2020-08-07"],"notes":[]},{"name":"张恭","type":"精品","full":800,"half":400,"source":"","online":null,"open":"2022-07-09","gap":null,"cnt":5,"dates":["2024-08-24","2024-12-28","2025-01-18","2025-08-16","2026-05-01"],"notes":[]},{"name":"蒯越蒯良","type":"精品","full":1000,"half":500,"source":"","online":null,"open":"2021-09-18","gap":null,"cnt":10,"dates":["2022-09-24","2022-12-17","2023-01-14","2023-09-16","2023-12-16","2024-02-02","2025-01-18","2025-08-02","2026-01-01","2026-05-16"],"notes":[]},{"name":"曹休","type":"精品","full":1000,"half":500,"source":"","online":null,"open":null,"gap":null,"cnt":6,"dates":["2022-08-27","2022-12-17","2023-01-14","2024-02-02","2025-05-17","2026-02-15"],"notes":[]},{"name":"关银屏","type":"精品","full":1000,"half":500,"source":"","online":null,"open":null,"gap":null,"cnt":1,"dates":["2024-02-02"],"notes":[]},{"name":"赵统赵广","type":"精品","full":1000,"half":500,"source":"猪年盒子贰号","online":"2019-02-03","open":"2019-05-01","gap":null,"cnt":21,"dates":["2020-01-17","2020-06-05","2020-09-05","2020-11-27","2021-01-16","2021-06-26","2021-10-22","2021-12-18","2022-05-21","2022-07-23","2022-10-01","2022-12-17","2023-01-14","2023-06-03","2023-08-05","2023-11-11","2024-02-02","2024-08-31","2025-01-18","2026-01-01","2026-05-01"],"notes":[]},{"name":"神周瑜","type":"精品","full":1000,"half":500,"source":"狗年盒子贰号","online":"2018-02-15","open":"2019-08-03","gap":null,"cnt":13,"dates":["2021-07-24","2022-10-01","2022-12-17","2023-01-14","2023-04-01","2023-10-21","2023-11-11","2024-01-13","2024-02-02","2025-01-18","2025-12-06","2026-04-04","2026-07-04"],"notes":[]},{"name":"界孙权","type":"精品","full":1000,"half":500,"source":"","online":null,"open":"2019-06-07","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"董白","type":"精品","full":1000,"half":500,"source":"","online":null,"open":null,"gap":null,"cnt":13,"dates":["2019-11-09","2020-10-24","2021-02-11","2021-05-21","2021-08-28","2022-03-05","2022-12-17","2023-01-14","2023-05-20","2023-11-11","2024-02-02","2025-05-01","2025-11-08"],"notes":[]},{"name":"界满宠","type":"精品","full":1000,"half":500,"source":"","online":null,"open":"2022-12-31","gap":null,"cnt":0,"dates":[],"notes":[]},{"name":"界于吉","type":"精品","full":1000,"half":500,"source":"","online":null,"open":null,"gap":null,"cnt":5,"dates":["2024-06-08","2024-12-07","2025-02-09","2025-11-22","2026-02-15"],"notes":[]},{"name":"胡金定","type":"精品","full":1250,"half":625,"source":"125酷爽刨冰兑换","online":"2020-06-05","open":"2020-11-07","gap":null,"cnt":0,"dates":[],"notes":[]}],"pendingEpic":[{"name":"司马师","type":"史诗","source":"牛年福袋，40宝珠","online":"2021-02-11"},{"name":"界步练师","type":"史诗","source":"牛年大吉，10宝珠","online":"2021-02-11"},{"name":"徐荣","type":"史诗","source":"七夕盒子，88宝珠","online":"2019-08-03"},{"name":"神曹操","type":"史诗","source":"狗年盒子，150宝珠","online":"2018-02-08"},{"name":"界曹真","type":"史诗","source":"250冬日白玫瑰","online":"2021-11-25"}],"pendingPrem":[{"name":"界孙策","type":"精品","source":"100春日桃花","online":"2020-02-29"},{"name":"张绣","type":"精品","source":"限时秒杀，12888元宝","online":"2020-11-07"},{"name":"神关羽","type":"精品","source":"狗年盒子","online":"2018-02-08"},{"name":"界曹仁","type":"精品","source":"限时秒杀，6666元宝","online":"2018-07-21"},{"name":"李傕","type":"精品","source":"限时秒杀，6666元宝","online":"2019-11-09"},{"name":"陈震","type":"精品","source":"五一福袋","online":"2020-05-01"},{"name":"羊祜","type":"精品","source":"立冬盒子","online":"2021-11-06"},{"name":"界虞翻","type":"精品","source":"踏青盒子","online":"2021-04-03"},{"name":"孙邵","type":"精品","source":"中秋盒子","online":"2021-09-18"},{"name":"辛毗","type":"精品","source":"七夕盒子","online":"2021-08-15"},{"name":"界陈群","type":"精品","source":"七夕福袋","online":"2021-08-15"},{"name":"界魏延","type":"精品","source":"限时秒杀，3999元宝","online":"2018-08-17"},{"name":"界孙鲁班","type":"精品","source":"盛典礼盒","online":"2021-12-18"},{"name":"严畯","type":"精品","source":"10/11/12月份公会团战奖励","online":"2019-10-01"},{"name":"步骘","type":"精品","source":"66666银币","online":"2017-08-25"}],"rank":[{"name":"程昱","source":"无最早上线公告，20160527上线官阶奖励"},{"name":"曹纯","source":"20151231征集台词设计，20160927上线官阶奖励"},{"name":"兀突骨","source":"202605上线官阶奖励"}],"epicMonthly":[{"y":2017,"m":1,"c":0},{"y":2017,"m":2,"c":0},{"y":2017,"m":3,"c":0},{"y":2017,"m":4,"c":0},{"y":2017,"m":5,"c":0},{"y":2017,"m":6,"c":0},{"y":2017,"m":7,"c":0},{"y":2017,"m":8,"c":0},{"y":2017,"m":9,"c":0},{"y":2017,"m":10,"c":0},{"y":2017,"m":11,"c":2},{"y":2017,"m":12,"c":0},{"y":2018,"m":1,"c":0},{"y":2018,"m":2,"c":1},{"y":2018,"m":3,"c":0},{"y":2018,"m":4,"c":0},{"y":2018,"m":5,"c":0},{"y":2018,"m":6,"c":0},{"y":2018,"m":7,"c":0},{"y":2018,"m":8,"c":2},{"y":2018,"m":9,"c":0},{"y":2018,"m":10,"c":0},{"y":2018,"m":11,"c":0},{"y":2018,"m":12,"c":0},{"y":2019,"m":1,"c":2},{"y":2019,"m":2,"c":0},{"y":2019,"m":3,"c":0},{"y":2019,"m":4,"c":0},{"y":2019,"m":5,"c":0},{"y":2019,"m":6,"c":0},{"y":2019,"m":7,"c":0},{"y":2019,"m":8,"c":0},{"y":2019,"m":9,"c":1},{"y":2019,"m":10,"c":0},{"y":2019,"m":11,"c":2},{"y":2019,"m":12,"c":0},{"y":2020,"m":1,"c":2},{"y":2020,"m":2,"c":0},{"y":2020,"m":3,"c":0},{"y":2020,"m":4,"c":1},{"y":2020,"m":5,"c":0},{"y":2020,"m":6,"c":1},{"y":2020,"m":7,"c":1},{"y":2020,"m":8,"c":0},{"y":2020,"m":9,"c":0},{"y":2020,"m":10,"c":0},{"y":2020,"m":11,"c":2},{"y":2020,"m":12,"c":0},{"y":2021,"m":1,"c":1},{"y":2021,"m":2,"c":5},{"y":2021,"m":3,"c":0},{"y":2021,"m":4,"c":1},{"y":2021,"m":5,"c":1},{"y":2021,"m":6,"c":1},{"y":2021,"m":7,"c":5},{"y":2021,"m":8,"c":1},{"y":2021,"m":9,"c":1},{"y":2021,"m":10,"c":1},{"y":2021,"m":11,"c":3},{"y":2021,"m":12,"c":1},{"y":2022,"m":1,"c":1},{"y":2022,"m":2,"c":0},{"y":2022,"m":3,"c":1},{"y":2022,"m":4,"c":1},{"y":2022,"m":5,"c":0},{"y":2022,"m":6,"c":1},{"y":2022,"m":7,"c":4},{"y":2022,"m":8,"c":0},{"y":2022,"m":9,"c":2},{"y":2022,"m":10,"c":3},{"y":2022,"m":11,"c":6},{"y":2022,"m":12,"c":2},{"y":2023,"m":1,"c":11},{"y":2023,"m":2,"c":1},{"y":2023,"m":3,"c":1},{"y":2023,"m":4,"c":5},{"y":2023,"m":5,"c":1},{"y":2023,"m":6,"c":1},{"y":2023,"m":7,"c":3},{"y":2023,"m":8,"c":1},{"y":2023,"m":9,"c":2},{"y":2023,"m":10,"c":0},{"y":2023,"m":11,"c":2},{"y":2023,"m":12,"c":1},{"y":2024,"m":1,"c":1},{"y":2024,"m":2,"c":13},{"y":2024,"m":3,"c":1},{"y":2024,"m":4,"c":1},{"y":2024,"m":5,"c":2},{"y":2024,"m":6,"c":2},{"y":2024,"m":7,"c":3},{"y":2024,"m":8,"c":3},{"y":2024,"m":9,"c":1},{"y":2024,"m":10,"c":2},{"y":2024,"m":11,"c":2},{"y":2024,"m":12,"c":2},{"y":2025,"m":1,"c":12},{"y":2025,"m":2,"c":3},{"y":2025,"m":3,"c":1},{"y":2025,"m":4,"c":2},{"y":2025,"m":5,"c":3},{"y":2025,"m":6,"c":1},{"y":2025,"m":7,"c":4},{"y":2025,"m":8,"c":1},{"y":2025,"m":9,"c":0},{"y":2025,"m":10,"c":0},{"y":2025,"m":11,"c":0},{"y":2025,"m":12,"c":0}],"premMonthly":[{"y":2017,"m":1,"c":0},{"y":2017,"m":2,"c":0},{"y":2017,"m":3,"c":0},{"y":2017,"m":4,"c":0},{"y":2017,"m":5,"c":0},{"y":2017,"m":6,"c":0},{"y":2017,"m":7,"c":0},{"y":2017,"m":8,"c":0},{"y":2017,"m":9,"c":0},{"y":2017,"m":10,"c":0},{"y":2017,"m":11,"c":8},{"y":2017,"m":12,"c":7},{"y":2018,"m":1,"c":0},{"y":2018,"m":2,"c":8},{"y":2018,"m":3,"c":0},{"y":2018,"m":4,"c":0},{"y":2018,"m":5,"c":0},{"y":2018,"m":6,"c":0},{"y":2018,"m":7,"c":0},{"y":2018,"m":8,"c":7},{"y":2018,"m":9,"c":0},{"y":2018,"m":10,"c":0},{"y":2018,"m":11,"c":0},{"y":2018,"m":12,"c":5},{"y":2019,"m":1,"c":10},{"y":2019,"m":2,"c":0},{"y":2019,"m":3,"c":8},{"y":2019,"m":4,"c":0},{"y":2019,"m":5,"c":14},{"y":2019,"m":6,"c":0},{"y":2019,"m":7,"c":8},{"y":2019,"m":8,"c":8},{"y":2019,"m":9,"c":5},{"y":2019,"m":10,"c":5},{"y":2019,"m":11,"c":9},{"y":2019,"m":12,"c":10},{"y":2020,"m":1,"c":6},{"y":2020,"m":2,"c":6},{"y":2020,"m":3,"c":6},{"y":2020,"m":4,"c":4},{"y":2020,"m":5,"c":5},{"y":2020,"m":6,"c":11},{"y":2020,"m":7,"c":5},{"y":2020,"m":8,"c":11},{"y":2020,"m":9,"c":5},{"y":2020,"m":10,"c":10},{"y":2020,"m":11,"c":8},{"y":2020,"m":12,"c":5},{"y":2021,"m":1,"c":9},{"y":2021,"m":2,"c":5},{"y":2021,"m":3,"c":4},{"y":2021,"m":4,"c":4},{"y":2021,"m":5,"c":9},{"y":2021,"m":6,"c":9},{"y":2021,"m":7,"c":8},{"y":2021,"m":8,"c":9},{"y":2021,"m":9,"c":4},{"y":2021,"m":10,"c":9},{"y":2021,"m":11,"c":3},{"y":2021,"m":12,"c":4},{"y":2022,"m":1,"c":3},{"y":2022,"m":2,"c":5},{"y":2022,"m":3,"c":8},{"y":2022,"m":4,"c":8},{"y":2022,"m":5,"c":4},{"y":2022,"m":6,"c":8},{"y":2022,"m":7,"c":4},{"y":2022,"m":8,"c":4},{"y":2022,"m":9,"c":4},{"y":2022,"m":10,"c":5},{"y":2022,"m":11,"c":4},{"y":2022,"m":12,"c":9},{"y":2023,"m":1,"c":5},{"y":2023,"m":2,"c":7},{"y":2023,"m":3,"c":8},{"y":2023,"m":4,"c":8},{"y":2023,"m":5,"c":4},{"y":2023,"m":6,"c":8},{"y":2023,"m":7,"c":6},{"y":2023,"m":8,"c":5},{"y":2023,"m":9,"c":12},{"y":2023,"m":10,"c":4},{"y":2023,"m":11,"c":7},{"y":2023,"m":12,"c":8},{"y":2024,"m":1,"c":3},{"y":2024,"m":2,"c":11},{"y":2024,"m":3,"c":8},{"y":2024,"m":4,"c":4},{"y":2024,"m":5,"c":8},{"y":2024,"m":6,"c":8},{"y":2024,"m":7,"c":7},{"y":2024,"m":8,"c":12},{"y":2024,"m":9,"c":4},{"y":2024,"m":10,"c":8},{"y":2024,"m":11,"c":8},{"y":2024,"m":12,"c":7},{"y":2025,"m":1,"c":6},{"y":2025,"m":2,"c":12},{"y":2025,"m":3,"c":4},{"y":2025,"m":4,"c":8},{"y":2025,"m":5,"c":12},{"y":2025,"m":6,"c":4},{"y":2025,"m":7,"c":4},{"y":2025,"m":8,"c":4},{"y":2025,"m":9,"c":0},{"y":2025,"m":10,"c":0},{"y":2025,"m":11,"c":0},{"y":2025,"m":12,"c":0}]}</script>
+<script>
+/* ============================================================
+   0. 数据 & 通用工具
+============================================================ */
+const RAW = JSON.parse(document.getElementById('raw').textContent); // Excel 原始快照，只读
+let D, HEROES, EVENTS, yearKeys, CHANGES = [], LAST_SAVED = '';
+const LS_KEY = 'sgs_jianghun_v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const C = {gold:'#d9b36c', gold2:'#f0d69b', red:'#c25046', teal:'#54b6a8',
+           blue:'#6697e8', purple:'#a084d8', gray:'#3a4454', dim:'#69748a', line:'#2a3442', sub:'#96a1b2'};
+const TYPE_COLOR = {'史诗':C.red, '精品':C.teal};
+const BUCKETS = [
+  {k:'1–299',    a:1,     b:299},
+  {k:'300–999',  a:300,   b:999},
+  {k:'1k–4.9k',  a:1000,  b:4999},
+  {k:'5k–9.9k',  a:5000,  b:9999},
+  {k:'≥10k',     a:10000, b:Infinity}
+];
+function bucketOf(p){ if(p==null) return '未知'; const b=BUCKETS.find(x=>p>=x.a&&p<=x.b); return b?b.k:'未知'; }
+const fmt = n => (n==null? '—' : Number(n).toLocaleString('zh-CN'));
+const NS='http://www.w3.org/2000/svg';
+function S(tag, a={}, txt){ const e=document.createElementNS(NS,tag);
+  for(const k in a) e.setAttribute(k,a[k]);
+  if(txt!==undefined) e.textContent=txt; return e; }
+function svg(w,h){ return S('svg',{viewBox:`0 0 ${w} ${h}`,height:h,preserveAspectRatio:'xMidYMid meet',style:'width:100%'}); }
+function mount(id, node){ const box=document.getElementById(id); box.innerHTML=''; box.appendChild(node); }
+const tip=document.getElementById('tip');
+function hover(node, html){
+  node.style.cursor='pointer';
+  node.addEventListener('mouseenter',e=>{tip.innerHTML=html;tip.style.opacity=1;});
+  node.addEventListener('mousemove',e=>{
+    let x=e.clientX+14, y=e.clientY+14;
+    if(x+310>window.innerWidth) x=e.clientX-300;
+    if(y+120>window.innerHeight) y=e.clientY-100;
+    tip.style.left=x+'px';tip.style.top=y+'px';});
+  node.addEventListener('mouseleave',()=>{tip.style.opacity=0;});
+}
+function click(node, fn){ node.style.cursor='pointer'; node.addEventListener('click',fn); }
+function txt(s,x,y,opt={}){ return S('text',Object.assign({x,y,fill:opt.fill||C.sub,
+  'font-size':opt.size||11,'text-anchor':opt.anchor||'middle','pointer-events':'none',
+  'font-family':'PingFang SC,Microsoft YaHei,sans-serif'},opt.extra||{}),s); }
+function line(x1,y1,x2,y2,col=C.line,w=1,extra={}){ return S('line',Object.assign({x1,y1,x2,y2,stroke:col,'stroke-width':w},extra)); }
+function rect(x,y,w,h,fill,extra={}){ return S('rect',Object.assign({x,y,width:Math.max(0,w),height:Math.max(0,h),fill,rx:extra.rx??3},extra)); }
+function grad(id,c1,c2){ const g=S('linearGradient',{id,x1:'0',y1:'0',x2:'0',y2:'1'});
+  g.appendChild(S('stop',{offset:'0%','stop-color':c1,'stop-opacity':.55}));
+  g.appendChild(S('stop',{offset:'100%','stop-color':c2,'stop-opacity':.02}));
+  const defs=S('defs'); defs.appendChild(g); return defs; }
+function empty(id,msg){ mount(id,S('svg',{height:60})); document.getElementById(id).innerHTML=
+  '<div style="color:var(--dim);font-size:12px;padding:20px 0">'+msg+'</div>'; }
+function toast(msg,bad){ const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.toggle('bad',!!bad); t.classList.add('show');
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2600); }
+
+/* ============================================================
+   0b. 数据持久化 / 重算 / 全量重绘
+============================================================ */
+function loadLocal(){
+  try{
+    const s=localStorage.getItem(LS_KEY);
+    if(!s){ D=clone(RAW); D._dirty=false; CHANGES=[]; return; }
+    const o=JSON.parse(s);
+    if(!o||!Array.isArray(o.data?.epics)||!Array.isArray(o.data?.premiums)) throw new Error('结构不完整');
+    D=o.data; D._dirty=true; CHANGES=Array.isArray(o.changes)?o.changes:[]; LAST_SAVED=o.savedAt||'';
+  }catch(e){ D=clone(RAW); D._dirty=false; CHANGES=[]; toast('本地数据读取失败，已回退到 Excel 原始数据',true); }
+}
+function saveLocal(){ try{
+  LAST_SAVED=new Date().toISOString();
+  localStorage.setItem(LS_KEY,JSON.stringify({data:D,changes:CHANGES,savedAt:LAST_SAVED}));
+  D._dirty=true;
+}catch(e){ toast('本地保存失败：'+e.message,true); } }
+function logChange(act,detail){
+  CHANGES.unshift({t:new Date().toLocaleString('zh-CN',{hour12:false}),act,detail});
+  CHANGES=CHANGES.slice(0,50);
+}
+function resetLocal(){
+  if(!confirm('确定放弃全部本地录入，恢复为 Excel 原始数据？此操作不可撤销。')) return;
+  localStorage.removeItem(LS_KEY);
+  D=clone(RAW); D._dirty=false; CHANGES=[]; LAST_SAVED='';
+  state={q:'',type:'全部',price:'全部',sort:'full-desc',page:1,per:20};
+  document.getElementById('q').value=''; document.getElementById('fType').value='全部';
+  document.getElementById('fPrice').value='全部'; document.getElementById('fSort').value='full-desc';
+  document.getElementById('detail').classList.remove('show');
+  recompute(); setGlobalType('全部'); renderAll();
+  toast('已恢复为 Excel 原始数据');
+}
+function recompute(){
+  ['epics','premiums','pendingEpic','pendingPrem','rank'].forEach(k=>{
+    if(!Array.isArray(D[k])) D[k]=clone(RAW[k]||[]); });
+  D.epics.forEach(h=>{h.type='史诗';if(!Array.isArray(h.dates))h.dates=[];if(!Array.isArray(h.notes))h.notes=[];h.cnt=Number(h.cnt)||0;});
+  D.premiums.forEach(h=>{h.type='精品';if(!Array.isArray(h.dates))h.dates=[];if(!Array.isArray(h.notes))h.notes=[];h.cnt=Number(h.cnt)||0;});
+  HEROES=D.epics.concat(D.premiums);
+  // 价格档位由明细实时派生，避免维护两份数据
+  const g=new Map();
+  HEROES.forEach(h=>{ if(h.full==null) return;
+    if(!g.has(h.full)) g.set(h.full,{full:h.full,half:h.half??Math.ceil(h.full/2),names:[]});
+    g.get(h.full).names.push(h.name); });
+  D.tiers=[...g.values()].sort((a,b)=>a.full-b.full);
+  EVENTS=[];
+  HEROES.forEach(h=>h.dates.forEach(d=>EVENTS.push({name:h.name,type:h.type,date:d,full:h.full,half:h.half})));
+  yearKeys=[...new Set(EVENTS.map(e=>e.date.slice(0,4)))].sort();
+}
+function renderAll(){
+  renderKPI(); renderOverview();
+  renderPrice(priceType()); renderTierNote();
+  renderRhythm(); renderInsight(globalType);
+  renderTable(); renderChips(); renderManage();
+}
+function priceType(){ const b=document.querySelector('#priceSeg button.on'); return b?b.dataset.t:'全部'; }
+
+/* ============================================================
+   1. 图表引擎
+============================================================ */
+// 纵向柱状图
+function vbar(id, cfg){
+  const {labels, values, colors, height=280, unit='', rotate=false, onClick, tips, labelEvery=1} = cfg;
+  const W=700,H=height,L=48,R=14,T=18,B=rotate?76:44;
+  const s=svg(W,H); const pw=W-L-R, ph=H-T-B;
+  const max=Math.max(1,...values)*1.12;
+  for(let i=0;i<=4;i++){
+    const y=T+ph-ph*i/4;
+    s.appendChild(line(L,y,W-R,y,C.line,1,{'stroke-dasharray':i===0?'':'3 4'}));
+    s.appendChild(txt(fmt(Math.round(max*i/4)),L-8,y+4,{anchor:'end',size:10,fill:C.dim}));
+  }
+  const step=pw/values.length, bw=Math.min(step*.68,46);
+  values.forEach((v,i)=>{
+    const x=L+step*i+(step-bw)/2, h=ph*v/max, y=T+ph-h;
+    const col=(colors&&colors[i])||C.gold;
+    const r=rect(x,y,bw,h,col,{rx:3});
+    s.appendChild(r);
+    hover(r,tips&&tips[i]||`<b>${labels[i]}</b><br>${unit}${fmt(v)}`);
+    if(onClick) click(r,()=>onClick(i));
+    if(step>26) s.appendChild(txt(fmt(v),x+bw/2,y-6,{size:10,fill:C.gold2}));
+    if(i%labelEvery!==0) return;
+    let ly=H-B+18;
+    if(rotate){
+      const t=txt(labels[i],L+step*i+step/2,ly,{size:10,anchor:'end',fill:C.sub});
+      t.setAttribute('transform',`rotate(-42 ${L+step*i+step/2} ${ly})`); s.appendChild(t);
+    } else s.appendChild(txt(labels[i],L+step*i+step/2,ly,{size:10.5,fill:C.sub}));
+  });
+  mount(id,s);
+}
+// 横向条形排行
+function hbar(id, cfg){
+  const {items,height=430,labelW=104,unit='次',onClick}=cfg;
+  const W=700,H=height,L=labelW,R=58,T=10;
+  const s=svg(W,H); const pw=W-L-R, rowH=(H-T-10)/Math.max(1,items.length);
+  const max=Math.max(1,...items.map(x=>x.value))*1.02;
+  items.forEach((it,i)=>{
+    const y=T+i*rowH, bh=Math.min(rowH*.66,22), by=y+(rowH-bh)/2;
+    const col=it.color||C.gold;
+    s.appendChild(txt(it.label,L-10,by+bh/2+4,{anchor:'end',size:11.5,fill:C.txt||'#eae7e0'}));
+    s.appendChild(rect(L,by,pw,bh,'rgba(255,255,255,.035)',{rx:4}));
+    const r=rect(L,by,pw*it.value/max,bh,col,{rx:4});
+    s.appendChild(r);
+    hover(r,`<b>${it.label}</b><br>${it.tip||(fmt(it.value)+unit)}`);
+    if(onClick) click(r,()=>onClick(it));
+    s.appendChild(txt(fmt(it.value),W-R+8,by+bh/2+4,{anchor:'start',size:11,fill:C.gold2}));
+  });
+  mount(id,s);
+}
+// 多序列折线 / 面积
+function lines(id,cfg){
+  const {labels,series,height=280,unit=''}=cfg;
+  const W=700,H=height,L=48,R=16,T=18,B=38;
+  const s=svg(W,H); const pw=W-L-R,ph=H-T-B;
+  const max=Math.max(1,...series.flatMap(x=>x.values))*1.12;
+  for(let i=0;i<=4;i++){
+    const y=T+ph-ph*i/4;
+    s.appendChild(line(L,y,W-R,y,C.line,1,{'stroke-dasharray':i===0?'':'3 4'}));
+    s.appendChild(txt(fmt(Math.round(max*i/4)),L-8,y+4,{anchor:'end',size:10,fill:C.dim}));
+  }
+  const X=i=>L+(labels.length===1?pw/2:pw*i/(labels.length-1));
+  const Y=v=>T+ph-ph*v/max;
+  series.forEach((se,si)=>{
+    if(se.fill){ s.appendChild(grad('ag'+id+si,se.color,se.color));
+      const pts=se.values.map((v,i)=>`${X(i)},${Y(v)}`).join(' ');
+      s.appendChild(S('polygon',{points:`${X(0)},${T+ph} ${pts} ${X(se.values.length-1)},${T+ph}`,
+        fill:`url(#ag${id+si})`,stroke:'none'})); }
+    s.appendChild(S('polyline',{points:se.values.map((v,i)=>`${X(i)},${Y(v)}`).join(' '),
+      fill:'none',stroke:se.color,'stroke-width':se.width||2.4,'stroke-linejoin':'round','stroke-linecap':'round'}));
+    se.values.forEach((v,i)=>s.appendChild(S('circle',{cx:X(i),cy:Y(v),r:3.2,fill:'#151a22',stroke:se.color,'stroke-width':2})));
+  });
+  labels.forEach((lb,i)=>s.appendChild(txt(lb,X(i),H-B+20,{size:10.5,fill:C.sub})));
+  labels.forEach((lb,i)=>{
+    const zone=rect(X(i)-(labels.length>1?pw/(labels.length-1)/2:20),T,
+      (labels.length>1?pw/(labels.length-1):40),ph,'transparent',{rx:0});
+    s.appendChild(zone);
+    hover(zone,`<b>${lb}</b><br>`+series.map(se=>`<span style="color:${se.color}">●</span> ${se.name}：<b>${fmt(se.values[i])}</b>${unit}`).join('<br>'));
+  });
+  mount(id,s);
+}
+// 环形图
+function donut(id,cfg){
+  const {items,height=250}=cfg;
+  const W=700,H=height,cx=W/2,cy=H/2,r=Math.min(H/2-16,96),sw=26;
+  const s=svg(W,H); const total=items.reduce((a,b)=>a+b.value,0), cir=2*Math.PI*r;
+  let acc=0;
+  s.appendChild(S('circle',{cx,cy,r,fill:'none',stroke:'rgba(255,255,255,.04)','stroke-width':sw}));
+  items.forEach((it,i)=>{
+    const len=cir*it.value/Math.max(1,total);
+    const c=S('circle',{cx,cy,r,fill:'none',stroke:it.color,'stroke-width':sw,
+      'stroke-dasharray':`${Math.max(0,len-2)} ${cir}`,'stroke-dashoffset':-acc,
+      transform:`rotate(-90 ${cx} ${cy})`,'stroke-linecap':'butt'});
+    s.appendChild(c); acc+=len;
+    hover(c,`<b>${it.label}</b><br>${fmt(it.value)} 位 · ${(it.value/Math.max(1,total)*100).toFixed(1)}%`);
+  });
+  s.appendChild(txt(fmt(total),cx,cy+2,{size:30,fill:C.gold2}));
+  s.appendChild(txt(cfg.centerLabel||'合计',cx,cy+24,{size:11,fill:C.dim}));
+  mount(id,s);
+  return items;
+}
+// 热力图
+function heat(id,cfg){
+  const {years,months,matrix,height=310}=cfg;
+  const W=700,L=54,T=30,cellW=(W-L-20)/12,cellH=Math.min(28,(height-T-16)/years.length);
+  const s=svg(W,height);
+  months.forEach((m,j)=>s.appendChild(txt(m+'月',L+cellW*j+cellW/2,T-9,{size:10.5,fill:C.sub})));
+  const max=Math.max(1,...matrix.flat());
+  const col=v=>{ const t=v/Math.pow(max,.75); if(!v) return 'rgba(255,255,255,.035)';
+    return `rgba(217,179,108,${(.10+.85*Math.min(1,t)).toFixed(2)})`; };
+  years.forEach((y,i)=>{
+    s.appendChild(txt(y,L-10,T+cellH*i+cellH/2+4,{anchor:'end',size:11,fill:C.sub}));
+    months.forEach((m,j)=>{
+      const v=matrix[i][j];
+      const r=rect(L+cellW*j+1.5,T+cellH*i+1.5,cellW-3,cellH-3,col(v),{rx:3});
+      s.appendChild(r);
+      hover(r,`<b>${y} 年 ${m} 月</b><br>半价事件 <b>${v}</b> 条`);
+      if(v>0&&cellW>28) s.appendChild(txt(v,L+cellW*j+cellW/2,T+cellH*i+cellH/2+3.5,
+        {size:9.5,fill:v>max*.55?'#1a1206':C.gold2}));
+    });
+  });
+  mount(id,s);
+  return max;
+}
+// 散点（对数 x）
+function scatter(id,cfg){
+  const {points,height=300}=cfg;
+  const W=700,H=height,L=52,R=16,T=16,B=42;
+  const s=svg(W,H),pw=W-L-R,ph=H-T-B;
+  const ticks=[1,10,100,1000,10000,20000];
+  const X=v=>L+pw*(Math.log10(Math.max(1,v)))/Math.log10(20000);
+  const maxY=Math.max(1,...points.map(p=>p.y))*1.15;
+  const Y=v=>T+ph-ph*v/maxY;
+  for(let i=0;i<=4;i++){
+    const y=T+ph-ph*i/4;
+    s.appendChild(line(L,y,W-R,y,C.line,1,{'stroke-dasharray':i===0?'':'3 4'}));
+    s.appendChild(txt(Math.round(maxY*i/4),L-8,y+4,{anchor:'end',size:10,fill:C.dim}));
+  }
+  ticks.forEach(t=>{ s.appendChild(line(X(t),T+ph,X(t),T+ph+5,C.dim,1));
+    s.appendChild(txt(t>=1000?(t/1000)+'k':t,X(t),H-B+18,{size:10,fill:C.sub})); });
+  points.forEach(p=>{
+    const c=S('circle',{cx:X(p.x),cy:Y(p.y),r:p.r||4,fill:p.color,'fill-opacity':.62,
+      stroke:p.color,'stroke-width':1.2});
+    s.appendChild(c);
+    hover(c,`<b>${p.label}</b>（${p.type}）<br>原价 ${fmt(p.x)} 将魂 · 半价 ${fmt(p.half)} 将魂<br>半价开放 <b>${p.y}</b> 次`);
+    click(c,()=>openDetail(p.label));
+  });
+  s.appendChild(txt('原价将魂（对数刻度）',W-R,H-6,{anchor:'end',size:10,fill:C.dim}));
+  s.appendChild(txt('半价次数',L-8,T-4,{anchor:'end',size:10,fill:C.dim}));
+  mount(id,s);
+}
+// 堆叠柱（覆盖率）
+function stack(id,cfg){
+  const {labels,a,b,height=280}=cfg;
+  const W=700,H=height,L=48,R=14,T=18,B=44;
+  const s=svg(W,H),pw=W-L-R,ph=H-T-B;
+  const max=Math.max(1,...labels.map((_,i)=>a[i]+b[i]))*1.12;
+  for(let i=0;i<=4;i++){
+    const y=T+ph-ph*i/4;
+    s.appendChild(line(L,y,W-R,y,C.line,1,{'stroke-dasharray':i===0?'':'3 4'}));
+    s.appendChild(txt(fmt(Math.round(max*i/4)),L-8,y+4,{anchor:'end',size:10,fill:C.dim}));
+  }
+  const step=pw/labels.length,bw=Math.min(step*.6,52);
+  labels.forEach((lb,i)=>{
+    const x=L+step*i+(step-bw)/2, ha=ph*a[i]/max, hb=ph*b[i]/max;
+    const r1=rect(x,T+ph-ha,bw,ha,C.teal,{rx:3});
+    const r2=rect(x,T+ph-ha-hb,bw,hb,C.gray,{rx:3});
+    s.appendChild(r2);s.appendChild(r1);
+    const pct=(a[i]/Math.max(1,a[i]+b[i])*100).toFixed(0)+'%';
+    hover(r1,`<b>${lb}</b><br>有半价 <b>${a[i]}</b> 位 · 覆盖率 ${pct}`);
+    hover(r2,`<b>${lb}</b><br>从未半价 <b>${b[i]}</b> 位`);
+    s.appendChild(txt(pct,x+bw/2,T+ph-ha-hb-7,{size:10,fill:C.gold2}));
+    s.appendChild(txt(lb,x+bw/2,H-B+18,{size:10.5,fill:C.sub}));
+  });
+  mount(id,s);
+}
+
+/* ============================================================
+   2. 数据聚合
+============================================================ */
+// EVENTS / yearKeys 由 recompute() 依据当前数据实时重建
+function filtered(t){ return t==='全部'?HEROES:HEROES.filter(h=>h.type===t); }
+function yearly(t){ return yearKeys.map(y=>EVENTS.filter(e=>e.date.startsWith(y)&&(t==='全部'||e.type===t)).length); }
+function yearHeroes(t){ return yearKeys.map(y=>new Set(EVENTS.filter(e=>e.date.startsWith(y)&&(t==='全部'||e.type===t)).map(e=>e.name)).size); }
+function sourceClass(s){
+  if(!s) return '未注明 / 常驻';
+  if(/福袋/.test(s)) return '福袋';
+  if(/盒子|宝盒|礼盒|宝箱/.test(s)) return '盒子 / 礼盒';
+  if(/宝珠/.test(s)) return '宝珠兑换';
+  if(/银币/.test(s)) return '银币兑换';
+  if(/桃花|玫瑰|刨冰|礼券|金票|白玫瑰|签到/.test(s)) return '活动道具兑换';
+  if(/秒杀|元宝|礼包|消费/.test(s)) return '元宝 / 礼包';
+  if(/官阶|排位|公会|比赛|团战|奖励/.test(s)) return '系统奖励';
+  if(/界限突破|将魂兑换|无上线|最早便/.test(s)) return '界限突破 / 常驻';
+  return '其他';
+}
+const SRC_COLORS={'宝珠兑换':C.gold,'福袋':C.purple,'盒子 / 礼盒':C.red,'银币兑换':C.teal,
+  '活动道具兑换':C.blue,'元宝 / 礼包':'#d08a4e','系统奖励':'#7fa86b','界限突破 / 常驻':'#8c98aa',
+  '未注明 / 常驻':'#4a5568','其他':'#6b7a90'};
+
+/* ============================================================
+   3. 总览
+============================================================ */
+function renderKPI(){
+  const totalSave=HEROES.reduce((a,h)=>a+((h.full||0)-(h.half||0)),0);
+  const covered=HEROES.filter(h=>h.cnt>0).length;
+  const k=[
+    {lab:'可合成武将',val:HEROES.length,sub:'史诗 '+D.epics.length+' · 精品 '+D.premiums.length,c:C.gold2},
+    {lab:'将魂价格档位',val:D.tiers.length,sub:'从 1 到 18,888 将魂',c:C.gold},
+    {lab:'半价日期事件',val:EVENTS.length,sub:'覆盖 '+yearKeys.length+' 个年份',c:C.teal},
+    {lab:'表内半价次数',val:HEROES.reduce((a,h)=>a+h.cnt,0),sub:'含常驻 / 三折记录',c:C.blue},
+    {lab:'半价覆盖武将',val:covered,sub:'占比 '+(covered/HEROES.length*100).toFixed(1)+'%',c:C.purple},
+    {lab:'全档半价共省',val:(totalSave/1000).toFixed(1)+'k',sub:fmt(totalSave)+' 将魂',c:C.red},
+  ];
+  document.getElementById('kpis').innerHTML=k.map(x=>
+    `<div class="kpi" style="--c:${x.c}"><div class="lab">${x.lab}</div><div class="val">${typeof x.val==='number'?fmt(x.val):x.val}</div><div class="sub">${x.sub}</div></div>`).join('');
+}
+function renderOverview(){
+  const ss=[{name:'合计',values:yearly('全部'),color:C.gold,fill:true,width:3},
+            {name:'精品',values:yearly('精品'),color:C.teal},
+            {name:'史诗',values:yearly('史诗'),color:C.red}];
+  lines('c-year',{labels:yearKeys,series:ss,height:262,unit:' 条'});
+  document.getElementById('l-year').innerHTML=ss.map(x=>`<span><i style="background:${x.color}"></i>${x.name}</span>`).join('')
+    +'<span style="color:var(--dim)">口径：日期记录条数</span>';
+  const items=[
+    {label:'精品 · 有半价',value:D.premiums.filter(h=>h.cnt>0).length,color:C.teal},
+    {label:'精品 · 未半价',value:D.premiums.filter(h=>h.cnt===0).length,color:'#2f5b55'},
+    {label:'史诗 · 有半价',value:D.epics.filter(h=>h.cnt>0).length,color:C.red},
+    {label:'史诗 · 未半价',value:D.epics.filter(h=>h.cnt===0).length,color:'#693a36'}];
+  donut('c-donut',{items,height:250,centerLabel:'位武将'});
+  document.getElementById('l-donut').innerHTML=items.map(x=>`<span><i style="background:${x.color}"></i>${x.label} ${x.value}</span>`).join('');
+}
+
+/* ============================================================
+   4. 价格体系
+============================================================ */
+function renderPrice(t){
+  const hs=filtered(t);
+  const labs=BUCKETS.map(b=>b.k), vals=BUCKETS.map(b=>hs.filter(h=>bucketOf(h.full)===b.k).length);
+  vbar('c-bucket',{labels:labs,values:vals,colors:labs.map(()=>C.gold),height:262,unit:'位 · '});
+  const costs=BUCKETS.map(b=>hs.filter(h=>bucketOf(h.full)===b.k).reduce((a,h)=>a+(h.half||0),0));
+  vbar('c-cost',{labels:labs,values:costs,colors:[C.blue,C.blue,C.purple,C.red,C.gold],height:262,unit:'将魂 '});
+  // 档位阶梯（按该品质实际出现的档位）
+  const prices=[...new Set(hs.map(h=>h.full).filter(x=>x!=null))].sort((a,b)=>a-b);
+  const tl=prices.map(p=>fmt(p)), tv=prices.map(p=>hs.filter(h=>h.full===p).length);
+  const tt=prices.map(p=>{
+    const g=hs.filter(h=>h.full===p), t=D.tiers.find(x=>x.full===p);
+    const names=g.map(h=>h.name);
+    return `<b>${fmt(p)} 将魂档</b><br>半价 ${fmt(t?t.half:Math.round(p/2))} 将魂 · ${g.length} 位武将`
+      +(names.length?`<br><span style="color:#96a1b2">${names.slice(0,14).join('、')}${names.length>14?' …':''}</span>`:'');
+  });
+  vbar('c-tier',{labels:tl,values:tv,tips:tt,labelEvery:Math.max(1,Math.ceil(prices.length/10)),
+    colors:tv.map((_,i)=>prices[i]>=5000?C.red:prices[i]>=1000?C.purple:C.teal),
+    height:262,unit:'位 · ',rotate:true});
+  // 覆盖率
+  const ca=BUCKETS.map(b=>hs.filter(h=>bucketOf(h.full)===b.k&&h.cnt>0).length);
+  const cb=BUCKETS.map(b=>hs.filter(h=>bucketOf(h.full)===b.k&&h.cnt===0).length);
+  stack('c-cover',{labels:labs,a:ca,b:cb,height:262});
+}
+function renderTierNote(){
+  // 档位明细作为 tooltip 补充：在阶梯图下方增加说明
+  const box=document.querySelector('#c-tier').parentElement;
+  let n=box.querySelector('.note');
+  if(!n){n=document.createElement('p');n.className='note';box.appendChild(n);}
+  const top=D.tiers.slice().sort((a,b)=>b.names.length-a.names.length).slice(0,3);
+  n.textContent=`武将最多的档位：${top.map(t=>t.full+'将魂（'+t.names.length+'位）').join('、')}；最高档 ${D.tiers[D.tiers.length-1].full} 将魂（庞德公）。`;
+}
+
+/* ============================================================
+   5. 节奏
+============================================================ */
+function renderRhythm(){
+  const months=Array.from({length:12},(_,i)=>i+1);
+  const matrix=yearKeys.map(y=>months.map(m=>EVENTS.filter(e=>e.date.startsWith(y+'-'+String(m).padStart(2,'0'))).length));
+  const mx=heat('c-heat',{years:yearKeys,months,matrix,height:310});
+  document.getElementById('l-heat').innerHTML=`<span style="color:var(--dim)">最少 0</span>
+    <span style="background:linear-gradient(90deg,rgba(217,179,108,.12),rgba(217,179,108,.95));width:120px;height:10px;border-radius:2px;display:inline-block"></span>
+    <span style="color:var(--dim)">最多 ${mx} 条 / 月</span>`;
+  const mv=months.map(m=>EVENTS.filter(e=>+e.date.slice(5,7)===m).length);
+  vbar('c-month',{labels:months.map(m=>m+''),values:mv,
+    colors:mv.map(v=>v===Math.max(...mv)?C.gold:C.blue),height:310,unit:'条 · '});
+  lines('c-yearheroes',{labels:yearKeys,series:[
+    {name:'合计',values:yearHeroes('全部'),color:C.gold,fill:true,width:3},
+    {name:'精品',values:yearHeroes('精品'),color:C.teal},
+    {name:'史诗',values:yearHeroes('史诗'),color:C.red}],height:262,unit:' 位'});
+  const gaps=D.epics.map(h=>h.gap).filter(x=>x!=null);
+  const edges=[0,100,200,400,800,1200,1600,2400];
+  const labs=edges.slice(0,-1).map((e,i)=>e+'–'+edges[i+1]); labs[labs.length-1]=edges[edges.length-2]+'+';
+  const gv=edges.slice(0,-1).map((e,i)=>gaps.filter(g=>g>=e&&g<edges[i+1]).length);
+  gv[gv.length-1]=gaps.filter(g=>g>=edges[edges.length-2]).length;
+  vbar('c-gap',{labels:labs,values:gv,colors:gv.map(()=>C.purple),height:262,unit:'位 · ',rotate:true});
+}
+
+/* ============================================================
+   6. 洞察
+============================================================ */
+function renderInsight(t){
+  const hs=filtered(t);
+  const top=hs.slice().sort((a,b)=>b.cnt-a.cnt||b.full-a.full).slice(0,20).filter(h=>h.cnt>0);
+  hbar('c-top',{items:top.map(h=>({label:h.name,value:h.cnt,color:TYPE_COLOR[h.type],
+    tip:`${h.type} · 原价 ${fmt(h.full)} 将魂 · 半价 ${fmt(h.half)} 将魂 · ${h.cnt} 次`})),
+    height:Math.max(300,top.length*22+14),unit:' 次',onClick:it=>openDetail(it.label)});
+  const sc={}; hs.forEach(h=>{const k=sourceClass(h.source);sc[k]=(sc[k]||0)+1;});
+  const sitems=Object.entries(sc).sort((a,b)=>b[1]-a[1]).map(([k,v])=>({label:k,value:v,color:SRC_COLORS[k]||C.blue}));
+  donut('c-source',{items:sitems,height:250,centerLabel:'位武将'});
+  document.getElementById('l-source').innerHTML=sitems.map(x=>`<span><i style="background:${x.color}"></i>${x.label} ${x.value}</span>`).join('');
+  const pts=hs.filter(h=>h.full!=null).map(h=>({x:h.full,y:h.cnt,half:h.half,label:h.name,type:h.type,
+    color:TYPE_COLOR[h.type],r:3+Math.min(6,Math.sqrt((h.full-h.half)/900))}));
+  scatter('c-scatter',{points:pts,height:300});
+  const sv=hs.slice().sort((a,b)=>(b.full-b.half)-(a.full-a.half)).slice(0,15);
+  hbar('c-save',{items:sv.map(h=>({label:h.name,value:h.full-h.half,color:TYPE_COLOR[h.type],
+    tip:`${h.type} · ${fmt(h.full)} → ${fmt(h.half)} 将魂`})),height:Math.max(300,sv.length*22+14),unit:' 将魂',
+    onClick:it=>openDetail(it.label)});
+}
+
+/* ============================================================
+   7. 档案表
+============================================================ */
+let state={q:'',type:'全部',price:'全部',sort:'full-desc',page:1,per:20};
+const PRICE_OPTS=['全部','1–299','300–999','1k–4.9k','5k–9.9k','≥10k'];
+function initTable(){
+  const sel=document.getElementById('fPrice');
+  sel.innerHTML=PRICE_OPTS.map(p=>`<option value="${p}">${p==='全部'?'全部价格段':p+' 将魂'}</option>`).join('');
+  document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value.trim();state.page=1;renderTable();});
+  document.getElementById('fType').addEventListener('change',e=>{state.type=e.target.value;state.page=1;renderTable();});
+  sel.addEventListener('change',e=>{state.price=e.target.value;state.page=1;renderTable();});
+  document.getElementById('fSort').addEventListener('change',e=>{state.sort=e.target.value;state.page=1;renderTable();});
+  document.getElementById('reset').addEventListener('click',()=>{
+    state={q:'',type:'全部',price:'全部',sort:'full-desc',page:1,per:20};
+    document.getElementById('q').value='';document.getElementById('fType').value='全部';
+    sel.value='全部';document.getElementById('fSort').value='full-desc';setGlobalType('全部');renderTable();});
+  document.getElementById('prev').addEventListener('click',()=>{if(state.page>1){state.page--;renderTable();}});
+  document.getElementById('next').addEventListener('click',()=>{state.page++;renderTable();});
+  document.querySelectorAll('#tbl thead th').forEach(th=>th.addEventListener('click',()=>{
+    const k=th.dataset.k;
+    const map={'full':'full-desc','cnt':'cnt-desc','online':'online-desc','name':'name'};
+    if(map[k]){state.sort=map[k];document.getElementById('fSort').value=map[k];state.page=1;renderTable();}
+  }));
+  document.getElementById('tblAdd').addEventListener('click',()=>openForm('add'));
+}
+function tableData(){
+  let a=HEROES.filter(h=>
+    (state.type==='全部'||h.type===state.type)&&
+    (state.price==='全部'||bucketOf(h.full)===state.price)&&
+    (!state.q||(h.name+h.source+(h.notes||[]).join('')).toLowerCase().includes(state.q.toLowerCase())));
+  const s=state.sort;
+  a=a.slice().sort((x,y)=>{
+    if(s==='full-desc') return (y.full||0)-(x.full||0);
+    if(s==='full-asc') return (x.full||0)-(y.full||0);
+    if(s==='cnt-desc') return y.cnt-x.cnt||(y.full||0)-(x.full||0);
+    if(s==='online-desc') return (y.online||'').localeCompare(x.online||'');
+    return x.name.localeCompare(y.name,'zh-CN');
+  });
+  return a;
+}
+function renderTable(){
+  const a=tableData(), pages=Math.max(1,Math.ceil(a.length/state.per));
+  if(state.page>pages) state.page=pages;
+  const rows=a.slice((state.page-1)*state.per,state.page*state.per);
+  const last=h=>h.dates.length?h.dates.slice().sort().pop():'—';
+  document.querySelector('#tbl tbody').innerHTML=rows.map(h=>
+    `<tr data-n="${esc(h.name)}"><td><b style="color:var(--gold2)">${esc(h.name)}</b></td>
+     <td><span class="badge b-${h.type}">${h.type}</span></td>
+     <td class="mono">${fmt(h.full)}</td><td class="mono" style="color:var(--teal)">${fmt(h.half)}</td>
+     <td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;color:var(--sub)">${esc(h.source)||'—'}</td>
+     <td class="mono">${h.online||'—'}</td><td class="mono">${h.open||'—'}</td>
+     <td class="mono"><b style="color:${h.cnt>0?C.gold:C.dim}">${h.cnt}</b></td><td class="mono">${last(h)}</td>
+     <td><div class="rowacts"><button class="mini-btn" data-act="edit">编辑</button><button class="mini-btn del" data-act="del">删除</button></div></td></tr>`).join('')
+    ||'<tr><td colspan="10" style="text-align:center;color:var(--dim);padding:30px">没有匹配的武将</td></tr>';
+  document.querySelectorAll('#tbl tbody tr[data-n]').forEach(tr=>{
+    tr.addEventListener('click',()=>openDetail(tr.dataset.n));
+    tr.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(b.dataset.act==='edit') openForm('edit',tr.dataset.n);
+      else deleteHero(tr.dataset.n);
+    }));
+  });
+  document.getElementById('cntInfo').textContent=`共 ${a.length} 位武将`;
+  document.getElementById('pageInfo').textContent=`第 ${state.page} / ${pages} 页`;
+}
+function openDetail(name){
+  const h=HEROES.find(x=>x.name===name); if(!h) return;
+  const d=document.getElementById('detail');
+  const save=(h.full||0)-(h.half||0);
+  d.innerHTML=`<span class="close" onclick="document.getElementById('detail').classList.remove('show')">×</span>
+    <h3>${esc(h.name)} <span class="badge b-${h.type}" style="vertical-align:4px">${h.type}</span></h3>
+    <div style="color:var(--sub);font-size:12.5px">${esc(h.source)||'原表未注明获取方式'}</div>
+    <div class="ctrl" style="margin:12px 0 0">
+      <button class="btn primary" id="dAddHalf">＋ 追加一次半价开放</button>
+      <button class="btn" id="dEdit">编辑本条</button>
+      <span style="color:var(--dim);font-size:11.5px">追加半价会同步更新全部趋势图与热力图</span>
+    </div>
+    <div class="dgrid">
+      <div><div class="k">原价</div><div class="v mono">${fmt(h.full)} 将魂</div></div>
+      <div><div class="k">半价</div><div class="v mono" style="color:var(--teal)">${fmt(h.half)} 将魂</div></div>
+      <div><div class="k">单次半价节省</div><div class="v mono">${fmt(save)} 将魂</div></div>
+      <div><div class="k">开放半价次数</div><div class="v mono">${h.cnt} 次</div></div>
+      <div><div class="k">上线时间</div><div class="v mono">${h.online||'无记录'}</div></div>
+      <div><div class="k">开放合成时间</div><div class="v mono">${h.open||'无记录'}</div></div>
+      <div><div class="k">上线→合成间隔</div><div class="v mono">${h.gap!=null?h.gap+' 天':'—'}</div></div>
+      <div><div class="k">最近一次半价</div><div class="v mono">${h.dates.length?h.dates.slice().sort().pop():'—'}</div></div>
+    </div>
+    <div style="font-size:12px;color:var(--sub);margin-top:10px">半价 / 优惠时间轴（${h.dates.length} 条日期记录${h.notes.length?'，'+h.notes.length+' 条文字记录':''}）</div>
+    <div class="timeline">${h.dates.slice().sort().map(x=>`<span>${esc(x)}</span>`).join('')||'<span style="color:var(--dim)">无日期记录</span>'}
+      ${h.notes.map(x=>`<span class="special">${esc(x)}</span>`).join('')}</div>`;
+  document.getElementById('dEdit').addEventListener('click',()=>openForm('edit',name));
+  document.getElementById('dAddHalf').addEventListener('click',()=>addHalfPrompt(name));
+  d.classList.add('show');
+  d.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function renderChips(){
+  document.getElementById('pe').innerHTML=D.pendingEpic.map(x=>
+    `<div class="chip"><b>${esc(x.name)}</b><small>${esc(x.source)}</small></div>`).join('');
+  document.getElementById('pp').innerHTML=D.pendingPrem.map(x=>
+    `<div class="chip"><b>${esc(x.name)}</b><small>${esc(x.source)}${x.online?' · '+esc(x.online):''}</small></div>`).join('');
+  document.getElementById('pr').innerHTML=D.rank.map(x=>
+    `<div class="chip"><b>${esc(x.name)}</b><small>${esc(x.source)}</small></div>`).join('');
+}
+
+/* ============================================================
+   8. 数据录入
+============================================================ */
+const $=id=>document.getElementById(id);
+const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
+function validDate(s){
+  if(!DATE_RE.test(s)) return false;
+  const [y,m,d]=s.split('-').map(Number);
+  const dt=new Date(y,m-1,d);
+  return dt.getFullYear()===y&&dt.getMonth()===m-1&&dt.getDate()===d;
+}
+function splitList(s){ return (s||'').split(/[\n,，;；]+/).map(x=>x.trim()).filter(Boolean); }
+function heroList(type){ return type==='史诗'?D.epics:D.premiums; }
+function findHero(name){ return HEROES.find(h=>h.name===name); }
+function normalizeHero(o){
+  return {name:String(o.name||'').trim(),type:o.type==='史诗'?'史诗':'精品',
+    full:o.full==null?null:Number(o.full),half:o.half==null?null:Number(o.half),
+    source:String(o.source||'').trim(),online:o.online||null,open:o.open||null,
+    gap:o.gap==null?null:Number(o.gap),cnt:Number(o.cnt)||0,
+    dates:Array.isArray(o.dates)?o.dates.filter(validDate).slice():[],
+    notes:Array.isArray(o.notes)?o.notes.map(String).slice():[]};
+}
+function commit(action,detail,keepDetail){
+  logChange(action,detail); saveLocal(); recompute(); renderAll();
+  if(keepDetail) openDetail(keepDetail);
+}
+// ---- 状态区 & 日志 ----
+function renderManage(){
+  const dirty=!!D._dirty;
+  const box=$('dataStatus'); box.classList.toggle('dirty',dirty);
+  const saved=LAST_SAVED?new Date(LAST_SAVED).toLocaleString('zh-CN',{hour12:false}):'—';
+  box.innerHTML=`<span class="dot"></span>
+    <span>当前数据：<b>${dirty?'本地已录入 / 修改':'Excel 原始快照'}</b></span>
+    <span style="color:var(--line)">|</span><span>武将 <b>${HEROES.length}</b> 位</span>
+    <span>档位 <b>${D.tiers.length}</b> 档</span><span>半价事件 <b>${EVENTS.length}</b> 条</span>
+    <span>本地变更 <b>${CHANGES.length}</b> 条</span>
+    <span style="color:var(--line)">|</span><span>最后保存：${saved}</span>
+    <span style="flex:1"></span><span style="color:var(--dim)">自动保存在本浏览器</span>`;
+  $('changeLog').innerHTML=CHANGES.length?CHANGES.slice(0,12).map(c=>
+    `<div class="row"><time>${esc(c.t)}</time><span class="act">${esc(c.act)}</span><span>${esc(c.detail)}</span></div>`).join('')
+    :'<div class="empty">暂无本地修改记录，数据来自 Excel 原始快照。</div>';
+}
+// ---- 表单 ----
+let formMode='add', formOrigin=null;
+function openForm(mode,name){
+  formMode=mode; formOrigin=name||null;
+  const h=mode==='edit'?findHero(name):null;
+  $('modalTitle').textContent=mode==='edit'?'编辑武将 · '+name:'新增武将';
+  $('fName').value=h?h.name:''; $('fQuality').value=h?h.type:'精品';
+  $('fFull').value=h&&h.full!=null?h.full:''; $('fHalf').value=h&&h.half!=null?h.half:'';
+  $('fSource').value=h?h.source:''; $('fOnline').value=h&&h.online?h.online:'';
+  $('fOpen').value=h&&h.open?h.open:''; $('fCnt').value=h?h.cnt:0;
+  $('fGap').value=h&&h.gap!=null?h.gap:'';
+  $('fDates').value=h?h.dates.join('\n'):''; $('fNotes').value=h?h.notes.join('\n'):'';
+  $('fName').disabled=(mode==='edit'); $('fQuality').disabled=(mode==='edit');
+  $('formErr').textContent=''; $('mask').classList.add('show');
+  setTimeout(()=>$('fFull').focus(),60);
+}
+function closeForm(){ $('mask').classList.remove('show'); }
+function collectForm(){
+  const name=$('fName').value.trim(), type=$('fQuality').value;
+  const full=$('fFull').value.trim(), half=$('fHalf').value.trim();
+  const dates=splitList($('fDates').value), notes=splitList($('fNotes').value);
+  const cnt=$('fCnt').value.trim(), gap=$('fGap').value.trim();
+  if(!name) return {err:'请填写武将名'};
+  if(formMode==='add'&&findHero(name)) return {err:'「'+name+'」已存在，请改用档案表中的「编辑」按钮'};
+  if(full===''||!/^\d+$/.test(full)||Number(full)<0) return {err:'原价需填写非负整数'};
+  let hv=half===''?Math.ceil(Number(full)/2):Number(half);
+  if(!Number.isFinite(hv)||hv<0||!/^\d+$/.test(String(half===''?hv:half))) return {err:'半价需填写非负整数'};
+  if(hv>Number(full)) return {err:'半价不能高于原价'};
+  const bad=dates.filter(d=>!validDate(d));
+  if(bad.length) return {err:'半价日期格式有误：'+bad.slice(0,3).join('、')+'（需 YYYY-MM-DD）'};
+  if(cnt!==''&&(!/^\d+$/.test(cnt))) return {err:'半价次数需为非负整数'};
+  if(gap!==''&&!/^\d+$/.test(gap)) return {err:'间隔天数需为非负整数'};
+  return {hero:normalizeHero({name,type,full:Number(full),half:hv,
+    source:$('fSource').value,online:$('fOnline').value||null,open:$('fOpen').value||null,
+    gap:gap===''?null:Number(gap),cnt:cnt===''?dates.length:Number(cnt),dates,notes})};
+}
+function saveForm(){
+  const r=collectForm();
+  if(r.err){ $('formErr').textContent=r.err; return; }
+  const h=r.hero;
+  if(formMode==='edit'&&formOrigin){
+    const arr=heroList(findHero(formOrigin).type), i=arr.findIndex(x=>x.name===formOrigin);
+    if(i<0){ $('formErr').textContent='未找到原记录'; return; }
+    arr[i]=h; commit('修改',`${h.name}：原价 ${fmt(h.full)} 将魂 · 半价 ${h.cnt} 次`,h.name);
+    toast('已更新「'+h.name+'」，全部图表已重算');
+  }else{
+    heroList(h.type).push(h); commit('新增',`${h.name}（${h.type}）原价 ${fmt(h.full)} 将魂`);
+    toast('已新增「'+h.name+'」，全部图表已重算');
+  }
+  closeForm();
+}
+function deleteHero(name){
+  const h=findHero(name); if(!h) return;
+  if(!confirm(`确定删除「${name}」？该武将的全部半价记录将从图表中移除。`)) return;
+  const arr=heroList(h.type), i=arr.findIndex(x=>x.name===name);
+  if(i>=0){ arr.splice(i,1); commit('删除',`${name}（${h.type}）`); toast('已删除「'+name+'」'); }
+  $('detail').classList.remove('show');
+}
+function addHalfPrompt(name){
+  const h=findHero(name); if(!h) return;
+  const today=new Date().toISOString().slice(0,10);
+  const dt=prompt(`为「${name}」追加一次半价开放\n请输入日期（YYYY-MM-DD）：`,today);
+  if(dt===null) return;
+  const v=dt.trim();
+  if(!validDate(v)){ toast('日期格式有误，需 YYYY-MM-DD，未做修改',true); return; }
+  if(h.dates.includes(v)){ toast('该日期已存在，未重复添加',true); return; }
+  const note=prompt('可选：若本次为三折 / 常驻等「文字记录」，在此填写说明；\n留空则作为普通半价日期计入热力图与趋势图。','');
+  h.cnt=(h.cnt||0)+1;
+  if(note&&note.trim()) h.notes.push(note.trim()); else h.dates.push(v);
+  commit('追加半价',`${name} · ${v}${note&&note.trim()?'（'+note.trim()+'）':''}`,name);
+  toast('已为「'+name+'」追加一次半价，图表已重算');
+}
+// ---- 批量粘贴 ----
+function runPaste(){
+  const raw=$('pasteBox').value.trim(); $('pasteErr').textContent='';
+  if(!raw){ $('pasteErr').textContent='请先粘贴数据'; return; }
+  const lines=raw.split(/\r?\n/).map(l=>l.trim()).filter(l=>l&&!/^名称[,，\t]/.test(l));
+  let ok=0,fail=0,msgs=[];
+  const force=$('pasteType').value;
+  lines.forEach((l,i)=>{
+    const f=l.split(/[,，\t]+/).map(x=>x.trim());
+    if(!f[0]){fail++;return;}
+    const full=Number(f[1]);
+    if(!Number.isFinite(full)||full<0){fail++;msgs.push(`第${i+1}行原价无效`);return;}
+    let type=force==='auto'?(f[3]==='史诗'?'史诗':'精品'):force;
+    const half=f[2]&&Number.isFinite(Number(f[2]))?Number(f[2]):Math.ceil(full/2);
+    const online=f[5]&&validDate(f[5])?f[5]:null;
+    const obj=normalizeHero({name:f[0],type,full,half,source:f[4]||'',online,
+      cnt:0,dates:[],notes:[],gap:null,open:null});
+    const exist=findHero(obj.name);
+    if(exist){
+      // 同名更新：只覆盖本行提供的字段，保留已有的半价记录与次数
+      const arr=heroList(exist.type);
+      arr[arr.findIndex(x=>x.name===exist.name)]=Object.assign({},exist,{
+        full:obj.full,half:obj.half,
+        source:obj.source||exist.source,online:obj.online||exist.online});
+    } else heroList(obj.type).push(obj);
+    ok++;
+  });
+  if(!ok){ $('pasteErr').textContent='没有有效行：'+(msgs[0]||'请检查格式'); return; }
+  commit('批量导入',`${ok} 行成功${fail?'，'+fail+' 行跳过':''}（新增 / 同名更新价格）`);
+  $('pasteBox').value='';
+  $('pasteInfo').textContent=`成功 ${ok} 行${fail?'，跳过 '+fail+' 行':''}`;
+  toast(`批量导入 ${ok} 行，全部图表已重算`);
+}
+// ---- 导入导出 ----
+function download(filename,text,mime){
+  const blob=new Blob([text],{type:mime||'text/plain;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);
+}
+function stamp(){ const d=new Date(); return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'); }
+function exportJSON(){
+  const d=Object.assign({},D); delete d._dirty;
+  const out={_format:'sgs-jianghun-v1',_exportedAt:new Date().toISOString(),
+    data:d,changes:CHANGES};
+  download(`三国杀将魂数据_${stamp()}.json`,JSON.stringify(out,null,2),'application/json;charset=utf-8');
+  toast('已导出完整 JSON 备份');
+}
+function exportCSV(){
+  const head=['武将','品质','原价','半价','获取方式','上线时间','开放合成','上线至合成间隔(天)','开放半价次数','半价开放日期','文字优惠记录'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows=HEROES.map(h=>[h.name,h.type,h.full,h.half,h.source,h.online,h.open,h.gap,h.cnt,
+    h.dates.join(' '),h.notes.join(' ')].map(q).join(','));
+  download(`三国杀将魂武将档案_${stamp()}.csv`,'\ufeff'+head.map(q).join(',')+'\n'+rows.join('\n'),'text/csv;charset=utf-8');
+  toast('已导出 CSV（Excel 可直接打开）');
+}
+function importJSON(text){
+  let o; try{ o=JSON.parse(text); }catch(e){ toast('JSON 解析失败：'+e.message,true); return; }
+  const data=o&&o.data?o.data:o;
+  if(!data||!Array.isArray(data.epics)||!Array.isArray(data.premiums)){
+    toast('文件格式不符：缺少 epics / premiums 数组',true); return; }
+  const incoming=data.epics.concat(data.premiums).map(normalizeHero);
+  const merge=!confirm('点「确定」= 用备份文件覆盖当前全部数据\n点「取消」= 按武将名合并（同名更新，其余保留）');
+  if(merge){
+    let add=0,upd=0;
+    incoming.forEach(h=>{
+      const arr=heroList(h.type), i=arr.findIndex(x=>x.name===h.name);
+      if(i>=0){ arr[i]=h; upd++; } else { arr.push(h); add++; }
+    });
+    if(Array.isArray(data.tiers)) D.tiers=data.tiers;
+    if(Array.isArray(data.pendingEpic)) D.pendingEpic=data.pendingEpic;
+    if(Array.isArray(data.pendingPrem)) D.pendingPrem=data.pendingPrem;
+    if(Array.isArray(data.rank)) D.rank=data.rank;
+    if(Array.isArray(o.changes)) CHANGES=o.changes.slice(0,50).concat(CHANGES).slice(0,50);
+    commit('合并导入',`新增 ${add} 位 · 更新 ${upd} 位`);
+    toast(`合并完成：新增 ${add} 位、更新 ${upd} 位`);
+  }else{
+    D=clone(data); recompute(); // 先重建派生结构
+    CHANGES=Array.isArray(o.changes)?o.changes.slice(0,50):[];
+    logChange('覆盖导入',`从备份恢复 ${incoming.length} 位武将`);
+    saveLocal(); renderAll();
+    toast(`已覆盖恢复 ${incoming.length} 位武将`);
+  }
+}
+// ---- 录入区事件绑定 ----
+function initManage(){
+  $('navAdd').addEventListener('click',()=>openForm('add'));
+  $('opAdd').addEventListener('click',()=>openForm('add'));
+  $('modalClose').addEventListener('click',closeForm); $('fCancel').addEventListener('click',closeForm);
+  $('fSave').addEventListener('click',saveForm);
+  $('fSync').addEventListener('click',()=>{ $('fCnt').value=splitList($('fDates').value).length; toast('次数已同步为日期条数'); });
+  $('mask').addEventListener('click',e=>{ if(e.target===$('mask')) closeForm(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeForm(); });
+  $('opExport').addEventListener('click',exportJSON);
+  $('opCsv').addEventListener('click',exportCSV);
+  $('opImport').addEventListener('click',()=>$('importFile').click());
+  $('importFile').addEventListener('change',e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader(); r.onload=()=>importJSON(String(r.result)); r.readAsText(f,'utf-8');
+    e.target.value='';
+  });
+  $('opReset').addEventListener('click',resetLocal);
+  $('pasteRun').addEventListener('click',runPaste);
+  $('pasteClear').addEventListener('click',()=>{$('pasteBox').value='';$('pasteInfo').textContent='';$('pasteErr').textContent='';});
+}
+
+/* ============================================================
+   9. 交互 & 启动
+============================================================ */
+let globalType='全部';
+function bindSeg(id,fn){
+  document.querySelectorAll('#'+id+' button').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on'); fn(b.dataset.t);
+  }));
+}
+function setGlobalType(t){
+  globalType=t;
+  document.querySelectorAll('#globalSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  document.querySelectorAll('#priceSeg button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  renderPrice(t); renderInsight(t);
+}
+bindSeg('globalSeg',t=>{
+  setGlobalType(t);
+  document.getElementById('fType').value=t; state.type=t; state.page=1; renderTable();
+});
+bindSeg('priceSeg',renderPrice);
+window.addEventListener('scroll',()=>{
+  const ids=['overview','price','rhythm','insight','archive','manage'];
+  let cur=ids[0];
+  ids.forEach(id=>{ const e=document.getElementById(id); if(e&&e.getBoundingClientRect().top<140) cur=id; });
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur));
+},{passive:true});
+window.addEventListener('resize',()=>{ /* SVG 使用 viewBox，自适应无需重绘 */ });
+
+// 若挂在站点上（http/https），先尝试拉取仓库里的最新数据；本地双击打开时静默回退到内置快照
+(async()=>{
+  loadLocal();
+  if(!D._dirty && location.protocol.startsWith('http')){
+    try{
+      const r=await fetch('./data/data.json',{cache:'no-store'});
+      if(r.ok){ const j=await r.json(); const nd=j&&j.data?j.data:j;
+        if(nd&&Array.isArray(nd.epics)&&Array.isArray(nd.premiums)) D=nd; }
+    }catch(e){ /* 离线或尚未部署，使用内置快照 */ }
+  }
+  recompute(); initTable(); initManage(); renderAll();
+  if(D._dirty) toast('已载入浏览器本地录入的数据');
+})();
+</script>
+</body>
+</html>
